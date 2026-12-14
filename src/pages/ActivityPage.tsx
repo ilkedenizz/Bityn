@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Activity,
   Calendar,
+  CalendarDays,
   Check,
   Filter,
   GitCommitHorizontal,
@@ -17,6 +18,7 @@ import {
   formatReadableDate,
   isFutureDate,
   isHabitScheduledOnDate,
+  toLocalDateKey,
 } from '../utils/dates';
 import type { Habit } from '../domain/types';
 
@@ -26,6 +28,7 @@ export function ActivityPage() {
     todayKey,
     isHabitCompletedOnDate,
     toggleCompletion,
+    setActiveSection,
     openQuickAddModal,
     openHabitDetail,
   } = useApp();
@@ -84,22 +87,32 @@ export function ActivityPage() {
           </p>
         </div>
 
-        {/* Habit filter dropdown */}
-        <div className="flex items-center gap-2">
-          <Filter className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-          <select
-            aria-label="Filter contribution graph by habit"
-            value={filterHabitId}
-            onChange={(e) => setFilterHabitId(e.target.value)}
-            className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--green-bright)] focus:outline-none"
+        {/* Habit filter & Calendar shortcut */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
+            <Filter className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <select
+              aria-label="Filter contribution graph by habit"
+              value={filterHabitId}
+              onChange={(e) => setFilterHabitId(e.target.value)}
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--green-bright)] focus:outline-none"
+            >
+              <option value="">All habits ({activeHabits.length})</option>
+              {activeHabits.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveSection('calendar')}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
           >
-            <option value="">All habits ({activeHabits.length})</option>
-            {activeHabits.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
+            <CalendarDays className="h-3.5 w-3.5 text-[var(--green-bright)]" />
+            Monthly Calendar
+          </button>
         </div>
       </div>
 
@@ -212,6 +225,8 @@ export function ActivityPage() {
               <div className="divide-y divide-[var(--border-muted)] rounded-md border border-[var(--border-default)]">
                 {activeHabits.map((habit) => {
                   const completed = isHabitCompletedOnDate(habit.id, selectedDate);
+                  const createdDate = toLocalDateKey(habit.createdAt);
+                  const beforeCreation = selectedDate < createdDate;
                   const scheduled = isHabitScheduledOnDate(habit, selectedDate);
                   return (
                     <div
@@ -228,33 +243,44 @@ export function ActivityPage() {
                             {habit.name}
                           </p>
                           <p className="text-[10px] text-[var(--text-secondary)]">
-                            {describeSchedule(habit)}
-                            {!scheduled && !completed ? ' · Off-schedule' : ''}
+                            {beforeCreation && !completed
+                              ? `Created ${createdDate}`
+                              : `${describeSchedule(habit)}${!scheduled && !completed ? ' · Off-schedule' : ''}`}
                           </p>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleCompletion(habit.id, selectedDate)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
-                          completed
-                            ? 'border-[var(--green-active)] bg-[var(--green-primary)]/20 text-[var(--green-bright)] hover:bg-[var(--bg-elevated)]'
-                            : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-active)]'
-                        }`}
-                      >
-                        {completed ? (
-                          <>
-                            <RotateCcw className="h-3 w-3" />
-                            Undo
-                          </>
-                        ) : (
-                          <>
-                            <Check className="h-3 w-3" />
-                            Log
-                          </>
-                        )}
-                      </button>
+                      {beforeCreation && !completed ? (
+                        <span
+                          title={`Cannot log before habit creation (${createdDate})`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-[10px] text-[var(--text-muted)]"
+                        >
+                          <Lock className="h-3 w-3" />
+                          Locked
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleCompletion(habit.id, selectedDate)}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+                            completed
+                              ? 'border-[var(--green-active)] bg-[var(--green-primary)]/20 text-[var(--green-bright)] hover:bg-[var(--bg-elevated)]'
+                              : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-active)]'
+                          }`}
+                        >
+                          {completed ? (
+                            <>
+                              <RotateCcw className="h-3 w-3" />
+                              Undo
+                            </>
+                          ) : (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Log
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                   );
                 })}

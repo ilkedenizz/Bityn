@@ -155,6 +155,7 @@ export interface EvaluatedAchievement extends AchievementDefinition {
 export type NavSection =
   | 'dashboard'
   | 'habits'
+  | 'calendar'
   | 'activity'
   | 'statistics'
   | 'achievements'

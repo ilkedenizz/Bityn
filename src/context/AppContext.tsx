@@ -28,7 +28,12 @@ import {
   DEFAULT_PROFILE_PRIVACY,
 } from '../domain/constants';
 import { defaultStorage } from '../storage/indexedDbStorage';
-import { getLocalDateKey, isFutureDate, isValidDateKey } from '../utils/dates';
+import {
+  getLocalDateKey,
+  isFutureDate,
+  isValidDateKey,
+  toLocalDateKey,
+} from '../utils/dates';
 import { evaluateAchievements } from '../utils/achievements';
 import { parseAndValidateImport, type HabitFormInput } from '../utils/validation';
 import {
@@ -381,6 +386,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         return { changed: true, completed: false };
       } else {
+        const habitCreatedDate = toLocalDateKey(habit.createdAt);
+        if (dateKey < habitCreatedDate) {
+          pushToast({
+            title: 'Cannot log before habit creation',
+            description: `"${habit.name}" was created on ${habitCreatedDate}.`,
+            variant: 'warning',
+          });
+          return {
+            changed: false,
+            completed: false,
+            error: 'Date predates habit creation',
+          };
+        }
+
         const record: CompletionRecord = {
           id: `${habitId}_${dateKey}`,
           habitId,

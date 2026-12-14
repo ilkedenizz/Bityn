@@ -6,6 +6,7 @@ import {
   formatReadableDate,
   isFutureDate,
   isHabitScheduledOnDate,
+  toLocalDateKey,
 } from '../../utils/dates';
 
 interface DayDetailModalProps {
@@ -91,6 +92,8 @@ export function DayDetailModal({ dateKey, onClose }: DayDetailModalProps) {
             <div className="divide-y divide-[var(--border-muted)] rounded-md border border-[var(--border-default)]">
               {activeHabits.map((habit) => {
                 const completed = isHabitCompletedOnDate(habit.id, dateKey);
+                const createdDate = toLocalDateKey(habit.createdAt);
+                const beforeCreation = dateKey < createdDate;
                 const scheduled = isHabitScheduledOnDate(habit, dateKey);
 
                 return (
@@ -108,33 +111,44 @@ export function DayDetailModal({ dateKey, onClose }: DayDetailModalProps) {
                           {habit.name}
                         </p>
                         <p className="text-[11px] text-[var(--text-secondary)]">
-                          {describeSchedule(habit)}
-                          {!scheduled && !completed ? ' · Not scheduled' : ''}
+                          {beforeCreation && !completed
+                            ? `Created ${createdDate}`
+                            : `${describeSchedule(habit)}${!scheduled && !completed ? ' · Not scheduled' : ''}`}
                         </p>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => toggleCompletion(habit.id, dateKey)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                        completed
-                          ? 'border-[var(--green-active)] bg-[var(--green-primary)]/20 text-[var(--green-bright)] hover:bg-[var(--bg-elevated)]'
-                          : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-active)]'
-                      }`}
-                    >
-                      {completed ? (
-                        <>
-                          <RotateCcw className="h-3 w-3" />
-                          Undo
-                        </>
-                      ) : (
-                        <>
-                          <Check className="h-3 w-3" />
-                          Complete
-                        </>
-                      )}
-                    </button>
+                    {beforeCreation && !completed ? (
+                      <span
+                        title={`Cannot log before habit creation (${createdDate})`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[10px] text-[var(--text-muted)]"
+                      >
+                        <Lock className="h-3 w-3" />
+                        Locked
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggleCompletion(habit.id, dateKey)}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                          completed
+                            ? 'border-[var(--green-active)] bg-[var(--green-primary)]/20 text-[var(--green-bright)] hover:bg-[var(--bg-elevated)]'
+                            : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-active)]'
+                        }`}
+                      >
+                        {completed ? (
+                          <>
+                            <RotateCcw className="h-3 w-3" />
+                            Undo
+                          </>
+                        ) : (
+                          <>
+                            <Check className="h-3 w-3" />
+                            Complete
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 );
               })}

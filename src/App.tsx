@@ -5,6 +5,7 @@ import { ToastContainer } from './components/ui/ToastContainer';
 import { HabitModal } from './components/habits/HabitModal';
 import { DashboardPage } from './pages/DashboardPage';
 import { HabitsPage } from './pages/HabitsPage';
+import { CalendarPage } from './pages/CalendarPage';
 import { ActivityPage } from './pages/ActivityPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -42,6 +43,7 @@ function AppContent() {
     <AppShell>
       {activeSection === 'dashboard' && <DashboardPage />}
       {activeSection === 'habits' && <HabitsPage />}
+      {activeSection === 'calendar' && <CalendarPage />}
       {activeSection === 'activity' && <ActivityPage />}
       {activeSection === 'statistics' && (
         <Suspense

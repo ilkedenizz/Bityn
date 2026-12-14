@@ -4,6 +4,7 @@ import {
   Award,
   BarChart3,
   Bell,
+  CalendarDays,
   CheckSquare,
   Flame,
   LayoutDashboard,
@@ -30,6 +31,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'habits', label: 'Habits', icon: CheckSquare },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'statistics', label: 'Statistics', icon: BarChart3 },
   { id: 'achievements', label: 'Achievements', icon: Award },
@@ -40,8 +42,8 @@ const NAV_ITEMS: NavItem[] = [
 const MOBILE_BOTTOM_NAV: NavSection[] = [
   'dashboard',
   'habits',
+  'calendar',
   'activity',
-  'statistics',
   'profile',
 ];
 

@@ -534,32 +534,38 @@ export function HabitContributionGraph({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onToggleDate(selectedDay.date)}
-                style={
-                  !selectedDay.completed
-                    ? { backgroundColor: habit.color, color: '#0D1117' }
-                    : undefined
-                }
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  selectedDay.completed
-                    ? 'border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--danger)]/60 hover:text-[var(--danger)]'
-                    : 'hover:opacity-90'
-                }`}
-              >
-                {selectedDay.completed ? (
-                  <>
-                    <RotateCcw className="h-3 w-3" />
-                    Undo completion
-                  </>
-                ) : (
-                  <>
-                    <Check className="h-3 w-3" />
-                    Log completion
-                  </>
-                )}
-              </button>
+              {selectedDay.date < habitCreatedDate && !selectedDay.completed ? (
+                <span className="rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-muted)]">
+                  Locked before creation
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onToggleDate(selectedDay.date)}
+                  style={
+                    !selectedDay.completed
+                      ? { backgroundColor: habit.color, color: '#0D1117' }
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    selectedDay.completed
+                      ? 'border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--danger)]/60 hover:text-[var(--danger)]'
+                      : 'hover:opacity-90'
+                  }`}
+                >
+                  {selectedDay.completed ? (
+                    <>
+                      <RotateCcw className="h-3 w-3" />
+                      Undo completion
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-3 w-3" />
+                      Log completion
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedDateKey(null)}
