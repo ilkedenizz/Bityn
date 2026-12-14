@@ -103,6 +103,8 @@ export interface BitynState {
   notifications?: AppNotification[];
   /** Tracks delivered reminder keys (`habitId::YYYY-MM-DD::HH:MM`) to prevent duplicates */
   deliveredReminders?: Record<string, string>;
+  /** ISO timestamp of the user's most recent JSON backup export */
+  lastBackupAt?: string;
 }
 
 export type AchievementCategory = 'streak' | 'volume' | 'consistency' | 'milestone';

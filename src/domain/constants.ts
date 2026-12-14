@@ -7,6 +7,7 @@ import type {
 } from './types';
 
 export const STATE_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 1;
 
 export interface GraphPalette {
   id: GraphPaletteId;

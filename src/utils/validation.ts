@@ -347,6 +347,11 @@ export function parseAndValidateImport(rawJson: string): {
     }
   }
 
+  const lastBackupAt =
+    typeof obj.lastBackupAt === 'string' && !Number.isNaN(Date.parse(obj.lastBackupAt))
+      ? obj.lastBackupAt
+      : undefined;
+
   return {
     ok: true,
     state: {
@@ -358,6 +363,7 @@ export function parseAndValidateImport(rawJson: string): {
       unlockedAchievements,
       notifications,
       deliveredReminders,
+      ...(lastBackupAt ? { lastBackupAt } : {}),
     },
   };
 }

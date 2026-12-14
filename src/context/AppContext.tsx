@@ -30,6 +30,12 @@ import { getLocalDateKey, isFutureDate, isValidDateKey } from '../utils/dates';
 import { evaluateAchievements } from '../utils/achievements';
 import { parseAndValidateImport, type HabitFormInput } from '../utils/validation';
 import {
+  inspectAndValidateBackup,
+  mergeBitynStates,
+  serializeBackupJson,
+  type BackupInspectionResult,
+} from '../utils/backup';
+import {
   dispatchBrowserNotification,
   evaluateDueReminders,
   getBrowserNotificationPermission,
@@ -91,6 +97,12 @@ interface AppContextValue {
 
   // Backup / restore
   exportDataJson: () => string;
+  markBackupExported: () => void;
+  inspectBackupJson: (rawJson: string) => BackupInspectionResult;
+  applyBackupImport: (
+    incomingState: BitynState,
+    mode: 'merge' | 'replace',
+  ) => { preReplaceBackupJson?: string };
   importDataJson: (rawJson: string) => { ok: boolean; error?: string };
   resetAllData: () => Promise<void>;
 
@@ -604,12 +616,64 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [isHydrated, markNotificationRead, pushToast]);
 
   const exportDataJson = useCallback(() => {
-    return JSON.stringify(state, null, 2);
+    return serializeBackupJson(state);
   }, [state]);
+
+  const markBackupExported = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      lastBackupAt: nowIso,
+    }));
+  }, []);
+
+  const inspectBackupJson = useCallback(
+    (rawJson: string): BackupInspectionResult => {
+      return inspectAndValidateBackup(rawJson, todayKey);
+    },
+    [todayKey],
+  );
+
+  const applyBackupImport = useCallback(
+    (
+      incomingState: BitynState,
+      mode: 'merge' | 'replace',
+    ): { preReplaceBackupJson?: string } => {
+      if (mode === 'merge') {
+        const { merged, addedHabits, addedCompletions } = mergeBitynStates(
+          state,
+          incomingState,
+        );
+        setState(merged);
+        pushToast({
+          title: 'Backup merged',
+          description: `Added ${addedHabits} new ${addedHabits === 1 ? 'habit' : 'habits'} and ${addedCompletions} new ${addedCompletions === 1 ? 'completion' : 'completions'} without duplicates.`,
+          variant: 'success',
+        });
+        return {};
+      }
+
+      // Replace mode: always snapshot current state BEFORE replacing
+      const preReplaceBackupJson = serializeBackupJson(state);
+      const nowIso = new Date().toISOString();
+      setState({
+        ...incomingState,
+        lastBackupAt: nowIso,
+      });
+      setSelectedHabitId(null);
+      pushToast({
+        title: 'Workspace replaced from backup',
+        description: `Safety backup saved. Loaded ${incomingState.habits.length} habits and ${incomingState.completions.length} completions.`,
+        variant: 'success',
+      });
+      return { preReplaceBackupJson };
+    },
+    [state, pushToast],
+  );
 
   const importDataJson = useCallback(
     (rawJson: string): { ok: boolean; error?: string } => {
-      const result = parseAndValidateImport(rawJson);
+      const result = inspectAndValidateBackup(rawJson, todayKey);
       if (!result.ok) {
         pushToast({
           title: 'Import failed',
@@ -626,7 +690,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [pushToast],
+    [pushToast, todayKey],
   );
 
   const resetAllData = useCallback(async () => {
@@ -693,6 +757,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removeNotification,
       clearAllNotifications,
       exportDataJson,
+      markBackupExported,
+      inspectBackupJson,
+      applyBackupImport,
       importDataJson,
       resetAllData,
       openQuickAddModal,
@@ -731,6 +798,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removeNotification,
       clearAllNotifications,
       exportDataJson,
+      markBackupExported,
+      inspectBackupJson,
+      applyBackupImport,
       importDataJson,
       resetAllData,
       openQuickAddModal,

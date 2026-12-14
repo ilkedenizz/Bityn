@@ -3,8 +3,11 @@ import {
   AlertTriangle,
   Bell,
   Check,
+  Database,
   Download,
+  FileSpreadsheet,
   Info,
+  Lock,
   Palette,
   ShieldCheck,
   Sliders,
@@ -13,17 +16,24 @@ import {
   User,
   Volume2,
 } from 'lucide-react';
-import type { GraphPaletteId, ThemeMode } from '../domain/types';
-import { GRAPH_PALETTES } from '../domain/constants';
+import type { BitynState, GraphPaletteId, ThemeMode } from '../domain/types';
+import { BACKUP_SCHEMA_VERSION, GRAPH_PALETTES } from '../domain/constants';
 import { useApp } from '../context/AppContext';
 import { auditCompletionIntegrity, validateUsername } from '../utils/validation';
-import { formatReadableDate } from '../utils/dates';
+import { formatReadableDate, formatTimeAgo } from '../utils/dates';
 import {
   describeReminderDays,
   getNotificationPreferences,
   isNotificationSoundSupported,
 } from '../utils/reminders';
+import type { BackupInspectionSummary } from '../utils/backup';
+import {
+  exportCompletionsToCsv,
+  exportHabitsToCsv,
+  exportStatisticsToCsv,
+} from '../utils/csvExport';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { ImportBackupModal } from '../components/settings/ImportBackupModal';
 
 const THEMES: Array<{ id: ThemeMode; label: string; description: string; previewBg: string }> = [
   {
@@ -57,7 +67,9 @@ export function SettingsPage() {
     browserNotificationStatus,
     requestNotificationPermission,
     exportDataJson,
-    importDataJson,
+    markBackupExported,
+    inspectBackupJson,
+    applyBackupImport,
     removeCompletionById,
     resetAllData,
     pushToast,
@@ -84,6 +96,11 @@ export function SettingsPage() {
   const [bio, setBio] = useState(state.profile.bio);
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    state: BitynState;
+    summary: BackupInspectionSummary;
+  } | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
 
   useEffect(() => {
@@ -93,6 +110,18 @@ export function SettingsPage() {
   }, [state.profile.username, state.profile.displayName, state.profile.bio]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const triggerDownload = (content: string, fileName: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,18 +140,43 @@ export function SettingsPage() {
 
   const handleExport = () => {
     const json = exportDataJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `bityn-backup-${todayKey}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    const fileName = `bityn-backup-${todayKey}.json`;
+    triggerDownload(json, fileName, 'application/json;charset=utf-8');
+    markBackupExported();
     pushToast({
       title: 'Backup exported',
-      description: `Saved bityn-backup-${todayKey}.json`,
+      description: `Saved ${fileName} (Schema v${BACKUP_SCHEMA_VERSION})`,
+      variant: 'success',
+    });
+  };
+
+  const handleExportCsv = (kind: 'habits' | 'completions' | 'statistics') => {
+    let csv = '';
+    let fileName = '';
+    if (kind === 'habits') {
+      csv = exportHabitsToCsv(
+        state.habits,
+        state.completions,
+        todayKey,
+        state.preferences.weekStartsOn,
+      );
+      fileName = `bityn-habits-${todayKey}.csv`;
+    } else if (kind === 'completions') {
+      csv = exportCompletionsToCsv(state.habits, state.completions);
+      fileName = `bityn-completions-${todayKey}.csv`;
+    } else {
+      csv = exportStatisticsToCsv(
+        state.habits,
+        state.completions,
+        todayKey,
+        state.preferences.weekStartsOn,
+      );
+      fileName = `bityn-statistics-${todayKey}.csv`;
+    }
+    triggerDownload(csv, fileName, 'text/csv;charset=utf-8');
+    pushToast({
+      title: 'CSV exported',
+      description: `Saved ${fileName} (Excel & Google Sheets compatible)`,
       variant: 'success',
     });
   };
@@ -134,9 +188,20 @@ export function SettingsPage() {
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === 'string' ? reader.result : '';
-      const res = importDataJson(content);
+      const res = inspectBackupJson(content);
       if (!res.ok) {
-        setImportError(res.error ?? 'Failed to import backup.');
+        setImportError(res.error);
+        pushToast({
+          title: 'Backup file rejected',
+          description: res.error,
+          variant: 'error',
+        });
+      } else {
+        setPendingImport({
+          fileName: file.name,
+          state: res.state,
+          summary: res.summary,
+        });
       }
     };
     reader.onerror = () => {
@@ -144,6 +209,19 @@ export function SettingsPage() {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleConfirmImport = (mode: 'merge' | 'replace') => {
+    if (!pendingImport) return;
+    const { preReplaceBackupJson } = applyBackupImport(pendingImport.state, mode);
+    if (mode === 'replace' && preReplaceBackupJson) {
+      triggerDownload(
+        preReplaceBackupJson,
+        `bityn-pre-replace-backup-${todayKey}.json`,
+        'application/json;charset=utf-8',
+      );
+    }
+    setPendingImport(null);
   };
 
   return (
@@ -781,52 +859,131 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* Data Portability & Danger Zone */}
+      {/* Data Management: JSON Backup, Import (Merge/Replace), & CSV Exports */}
       <section className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
-        <div className="border-b border-[var(--border-muted)] px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            Data backup &amp; storage
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            All data is stored locally in your browser using IndexedDB. Export JSON backups anytime.
-          </p>
-        </div>
-
-        <div className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export JSON backup
-            </button>
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Import JSON backup
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleImportFile}
-              className="hidden"
-              aria-label="Import BITYN JSON backup"
-            />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-[var(--text-secondary)]" />
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Data Management
+              </h2>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Export full JSON backups, merge or restore archives, and export spreadsheets.
+              </p>
+            </div>
           </div>
 
-          {importError && (
-            <p className="rounded-md border border-[var(--danger)]/50 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]">
-              {importError}
-            </p>
-          )}
+          <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+            Backup format v{BACKUP_SCHEMA_VERSION}
+          </span>
+        </div>
 
+        <div className="space-y-5 p-5">
+          {/* Backup status bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-4 py-3 text-xs">
+            <div>
+              <span className="text-[var(--text-secondary)]">Last JSON backup: </span>
+              <span className="font-mono font-medium text-[var(--text-primary)]">
+                {state.lastBackupAt
+                  ? `${new Date(state.lastBackupAt).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })} (${formatTimeAgo(state.lastBackupAt)})`
+                  : 'No backup exported yet'}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+              <Lock className="h-3 w-3 text-[var(--green-bright)]" />
+              100% local · never sent to a server
+            </span>
+          </div>
+
+          {/* Full JSON Backup & Import */}
+          <div>
+            <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+              Full JSON backup
+            </h3>
+            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Includes habits, reminders, completions, achievements, profile, notification preferences, and metadata.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleExport}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--green-primary)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export backup (JSON)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Import backup (JSON)
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportFile}
+                className="hidden"
+                aria-label="Import BITYN JSON backup"
+              />
+            </div>
+
+            {importError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-md border border-[var(--danger)]/50 bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger)]"
+              >
+                {importError}
+              </p>
+            )}
+          </div>
+
+          {/* CSV Exports */}
+          <div className="border-t border-[var(--border-muted)] pt-4">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              CSV exports (Excel &amp; Google Sheets)
+            </h3>
+            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              UTF-8 with BOM and safe cell escaping for clean spreadsheet analysis.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleExportCsv('habits')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+              >
+                <Download className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                Export habits CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportCsv('completions')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+              >
+                <Download className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                Export completions CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportCsv('statistics')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+              >
+                <Download className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                Export statistics CSV
+              </button>
+            </div>
+          </div>
+
+          {/* Danger Zone */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--danger)]/40 bg-[var(--danger-bg)]/50 px-4 py-3.5">
             <div>
               <p className="text-xs font-semibold text-[var(--text-primary)]">
@@ -847,6 +1004,16 @@ export function SettingsPage() {
           </div>
         </div>
       </section>
+
+      <ImportBackupModal
+        open={Boolean(pendingImport)}
+        fileName={pendingImport?.fileName ?? ''}
+        summary={pendingImport?.summary ?? null}
+        currentHabitCount={state.habits.length}
+        currentCompletionCount={state.completions.length}
+        onConfirm={handleConfirmImport}
+        onCancel={() => setPendingImport(null)}
+      />
 
       <ConfirmDialog
         open={resetOpen}
