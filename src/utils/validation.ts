@@ -6,16 +6,20 @@ import type {
   Habit,
   HabitReminder,
   HabitSchedule,
+  ProfileCardTheme,
   ThemeMode,
   WeekdayIndex,
 } from '../domain/types';
 import {
   createDefaultState,
+  DEFAULT_AVATAR_COLOR,
   DEFAULT_HABIT_ICON,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  DEFAULT_PROFILE_PRIVACY,
   GRAPH_PALETTES,
   HABIT_COLORS,
   HABIT_ICONS,
+  PROFILE_CARD_THEMES,
   STATE_SCHEMA_VERSION,
 } from '../domain/constants';
 import { isFutureDate, isValidDateKey, toLocalDateKey } from './dates';
@@ -92,6 +96,7 @@ export function validateUsername(username: string): string | null {
 
 const VALID_THEMES: ThemeMode[] = ['dark', 'dimmed', 'light'];
 const VALID_PALETTES = Object.keys(GRAPH_PALETTES) as GraphPaletteId[];
+const VALID_CARD_THEMES = Object.keys(PROFILE_CARD_THEMES) as ProfileCardTheme[];
 
 /**
  * Validates and sanitizes an imported JSON payload into a safe, deduplicated BitynState.
@@ -234,12 +239,61 @@ export function parseAndValidateImport(rawJson: string): {
     });
   }
 
-  // Profile
+  // Profile (backward-compatible with legacy records lacking avatarColor/cardTheme/privacy)
   const rawProfile = (obj.profile ?? {}) as Record<string, unknown>;
   const username =
     typeof rawProfile.username === 'string' && !validateUsername(rawProfile.username)
       ? rawProfile.username.trim()
       : defaults.profile.username;
+
+  const rawPrivacy = (rawProfile.privacy ?? {}) as Record<string, unknown>;
+  const privacy = {
+    sharingEnabled:
+      typeof rawPrivacy.sharingEnabled === 'boolean'
+        ? rawPrivacy.sharingEnabled
+        : DEFAULT_PROFILE_PRIVACY.sharingEnabled,
+    showBio:
+      typeof rawPrivacy.showBio === 'boolean'
+        ? rawPrivacy.showBio
+        : DEFAULT_PROFILE_PRIVACY.showBio,
+    showTotalHabits:
+      typeof rawPrivacy.showTotalHabits === 'boolean'
+        ? rawPrivacy.showTotalHabits
+        : DEFAULT_PROFILE_PRIVACY.showTotalHabits,
+    showTotalCompletions:
+      typeof rawPrivacy.showTotalCompletions === 'boolean'
+        ? rawPrivacy.showTotalCompletions
+        : DEFAULT_PROFILE_PRIVACY.showTotalCompletions,
+    showCurrentStreak:
+      typeof rawPrivacy.showCurrentStreak === 'boolean'
+        ? rawPrivacy.showCurrentStreak
+        : DEFAULT_PROFILE_PRIVACY.showCurrentStreak,
+    showLongestStreak:
+      typeof rawPrivacy.showLongestStreak === 'boolean'
+        ? rawPrivacy.showLongestStreak
+        : DEFAULT_PROFILE_PRIVACY.showLongestStreak,
+    showContributionGraph:
+      typeof rawPrivacy.showContributionGraph === 'boolean'
+        ? rawPrivacy.showContributionGraph
+        : DEFAULT_PROFILE_PRIVACY.showContributionGraph,
+    showAchievements:
+      typeof rawPrivacy.showAchievements === 'boolean'
+        ? rawPrivacy.showAchievements
+        : DEFAULT_PROFILE_PRIVACY.showAchievements,
+    showHabitNames:
+      typeof rawPrivacy.showHabitNames === 'boolean'
+        ? rawPrivacy.showHabitNames
+        : DEFAULT_PROFILE_PRIVACY.showHabitNames,
+  };
+
+  const avatarColor =
+    typeof rawProfile.avatarColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(rawProfile.avatarColor)
+      ? rawProfile.avatarColor
+      : DEFAULT_AVATAR_COLOR;
+
+  const cardTheme = VALID_CARD_THEMES.includes(rawProfile.cardTheme as ProfileCardTheme)
+    ? (rawProfile.cardTheme as ProfileCardTheme)
+    : 'github-dark';
 
   const profile = {
     username,
@@ -255,6 +309,9 @@ export function parseAndValidateImport(rawJson: string): {
       typeof rawProfile.joinedAt === 'string' && !Number.isNaN(Date.parse(rawProfile.joinedAt))
         ? rawProfile.joinedAt
         : defaults.profile.joinedAt,
+    avatarColor,
+    cardTheme,
+    privacy,
   };
 
   // Preferences

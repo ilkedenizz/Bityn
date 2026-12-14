@@ -16,6 +16,8 @@ import {
 import type { NavSection } from '../../domain/types';
 import { useApp } from '../../context/AppContext';
 import { calculateOverallStreak } from '../../utils/streaks';
+import { getProfileInitials } from '../../utils/profileCard';
+import { DEFAULT_AVATAR_COLOR } from '../../domain/constants';
 import { BrandMark } from './BrandMark';
 import { NotificationCenter } from '../notifications/NotificationCenter';
 
@@ -196,8 +198,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => handleNav('profile')}
               className="flex min-w-0 items-center gap-2 text-left"
             >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-xs font-semibold uppercase text-[var(--green-bright)]">
-                {state.profile.username.slice(0, 2)}
+              <div
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold uppercase"
+                style={{
+                  borderColor: `${state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR}66`,
+                  backgroundColor: `${state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR}1A`,
+                  color: state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR,
+                }}
+              >
+                {getProfileInitials(state.profile.displayName, state.profile.username)}
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-[var(--text-primary)]">

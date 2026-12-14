@@ -16,6 +16,7 @@ import type {
   HabitReminder,
   NavSection,
   NotificationPreferences,
+  ProfilePrivacySettings,
   UserPreferences,
   UserProfile,
 } from '../domain/types';
@@ -24,6 +25,7 @@ import {
   createDefaultState,
   DEFAULT_HABIT_ICON,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  DEFAULT_PROFILE_PRIVACY,
 } from '../domain/constants';
 import { defaultStorage } from '../storage/indexedDbStorage';
 import { getLocalDateKey, isFutureDate, isValidDateKey } from '../utils/dates';
@@ -79,7 +81,8 @@ interface AppContextValue {
   isHabitCompletedOnDate: (habitId: string, dateKey: string) => boolean;
 
   // Profile & preferences
-  updateProfile: (patch: Partial<UserProfile>) => void;
+  updateProfile: (patch: Partial<UserProfile>, options?: { silent?: boolean }) => void;
+  updateProfilePrivacy: (patch: Partial<ProfilePrivacySettings>) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
   updateNotificationPreferences: (patch: Partial<NotificationPreferences>) => void;
   updateHabitReminder: (habitId: string, reminder: HabitReminder) => void;
@@ -432,14 +435,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    (patch: Partial<UserProfile>) => {
+    (patch: Partial<UserProfile>, options?: { silent?: boolean }) => {
       setState((prev) => ({
         ...prev,
         profile: { ...prev.profile, ...patch },
       }));
-      pushToast({ title: 'Profile saved', variant: 'success' });
+      if (!options?.silent) {
+        pushToast({ title: 'Profile saved', variant: 'success' });
+      }
     },
     [pushToast],
+  );
+
+  const updateProfilePrivacy = useCallback(
+    (patch: Partial<ProfilePrivacySettings>) => {
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          privacy: {
+            ...DEFAULT_PROFILE_PRIVACY,
+            ...prev.profile.privacy,
+            ...patch,
+          },
+        },
+      }));
+    },
+    [],
   );
 
   const updatePreferences = useCallback((patch: Partial<UserPreferences>) => {
@@ -744,6 +766,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removeCompletionById,
       isHabitCompletedOnDate,
       updateProfile,
+      updateProfilePrivacy,
       updatePreferences,
       updateNotificationPreferences,
       updateHabitReminder,
@@ -785,6 +808,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removeCompletionById,
       isHabitCompletedOnDate,
       updateProfile,
+      updateProfilePrivacy,
       updatePreferences,
       updateNotificationPreferences,
       updateHabitReminder,

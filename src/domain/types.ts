@@ -46,11 +46,37 @@ export type ThemeMode = 'dark' | 'dimmed' | 'light';
 
 export type GraphPaletteId = 'github' | 'emerald' | 'ocean' | 'violet' | 'amber';
 
+export type ProfileCardTheme =
+  | 'github-dark'
+  | 'midnight-emerald'
+  | 'slate-dimmed'
+  | 'clean-light';
+
+export interface ProfilePrivacySettings {
+  /** Master toggle for profile card sharing (default false) */
+  sharingEnabled: boolean;
+  showBio: boolean;
+  showTotalHabits: boolean;
+  showTotalCompletions: boolean;
+  showCurrentStreak: boolean;
+  showLongestStreak: boolean;
+  showContributionGraph: boolean;
+  showAchievements: boolean;
+  /** Individual habit names are hidden by default */
+  showHabitNames: boolean;
+}
+
 export interface UserProfile {
   username: string;
   displayName: string;
   bio: string;
   joinedAt: string; // ISO timestamp
+  /** Optional custom monogram avatar accent color (backward-compatible) */
+  avatarColor?: string;
+  /** Optional shareable profile card visual theme (backward-compatible) */
+  cardTheme?: ProfileCardTheme;
+  /** Optional granular privacy controls for shareable profile card */
+  privacy?: ProfilePrivacySettings;
 }
 
 export interface NotificationPreferences {

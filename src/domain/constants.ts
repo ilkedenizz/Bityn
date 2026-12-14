@@ -3,6 +3,8 @@ import type {
   BitynState,
   GraphPaletteId,
   NotificationPreferences,
+  ProfileCardTheme,
+  ProfilePrivacySettings,
   WeekdayIndex,
 } from './types';
 
@@ -227,6 +229,96 @@ export const ACHIEVEMENT_DEFINITIONS: AchievementDefinition[] = [
   },
 ];
 
+export const DEFAULT_AVATAR_COLOR = '#39D353';
+
+export const PROFILE_AVATAR_COLORS = [
+  { name: 'GitHub Green', hex: '#39D353' },
+  { name: 'Emerald', hex: '#2EA043' },
+  { name: 'Cobalt Blue', hex: '#58A6FF' },
+  { name: 'Linear Violet', hex: '#A371F7' },
+  { name: 'Solar Amber', hex: '#D29922' },
+  { name: 'Coral', hex: '#F78166' },
+  { name: 'Cyan Teal', hex: '#3FB9B0' },
+  { name: 'Rose', hex: '#F778BA' },
+] as const;
+
+export const PROFILE_CARD_THEMES: Record<
+  ProfileCardTheme,
+  {
+    id: ProfileCardTheme;
+    name: string;
+    description: string;
+    bg: string;
+    surface: string;
+    border: string;
+    textPrimary: string;
+    textSecondary: string;
+    textMuted: string;
+    isLight: boolean;
+  }
+> = {
+  'github-dark': {
+    id: 'github-dark',
+    name: 'GitHub Dark',
+    description: 'Signature #0D1117 carbon canvas',
+    bg: '#0D1117',
+    surface: '#161B22',
+    border: '#30363D',
+    textPrimary: '#E6EDF3',
+    textSecondary: '#8B949E',
+    textMuted: '#7D8590',
+    isLight: false,
+  },
+  'midnight-emerald': {
+    id: 'midnight-emerald',
+    name: 'Midnight Emerald',
+    description: 'Deep terminal black with subtle green framing',
+    bg: '#090D12',
+    surface: '#111920',
+    border: '#1F3A2C',
+    textPrimary: '#E6EDF3',
+    textSecondary: '#8CA39A',
+    textMuted: '#6E857B',
+    isLight: false,
+  },
+  'slate-dimmed': {
+    id: 'slate-dimmed',
+    name: 'Dark Dimmed',
+    description: 'Balanced low-glare slate surfaces',
+    bg: '#1C2128',
+    surface: '#22272E',
+    border: '#444C56',
+    textPrimary: '#ADBAC7',
+    textSecondary: '#768390',
+    textMuted: '#636E7B',
+    isLight: false,
+  },
+  'clean-light': {
+    id: 'clean-light',
+    name: 'Clean Light',
+    description: 'Crisp high-contrast light export card',
+    bg: '#F6F8FA',
+    surface: '#FFFFFF',
+    border: '#D0D7DE',
+    textPrimary: '#1F2328',
+    textSecondary: '#656D76',
+    textMuted: '#8C959F',
+    isLight: true,
+  },
+};
+
+export const DEFAULT_PROFILE_PRIVACY: ProfilePrivacySettings = {
+  sharingEnabled: false,
+  showBio: true,
+  showTotalHabits: true,
+  showTotalCompletions: true,
+  showCurrentStreak: true,
+  showLongestStreak: true,
+  showContributionGraph: true,
+  showAchievements: true,
+  showHabitNames: false,
+};
+
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   enabled: false,
   browserNotificationsEnabled: false,
@@ -242,6 +334,9 @@ export function createDefaultState(nowIso: string = new Date().toISOString()): B
       displayName: 'Builder',
       bio: 'Shipping daily habits and compounding consistency one commit at a time.',
       joinedAt: nowIso,
+      avatarColor: DEFAULT_AVATAR_COLOR,
+      cardTheme: 'github-dark',
+      privacy: { ...DEFAULT_PROFILE_PRIVACY },
     },
     preferences: {
       theme: 'dark',
