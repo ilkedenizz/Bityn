@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmDialogProps {
@@ -8,7 +8,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }
 
@@ -22,16 +22,31 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const [submitting, setSubmitting] = useState(false);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setSubmitting(false);
+      return;
+    }
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape' && !submitting) onCancel();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onCancel]);
+  }, [open, submitting, onCancel]);
 
   if (!open) return null;
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div
@@ -74,21 +89,23 @@ export function ConfirmDialog({
         <div className="flex items-center justify-end gap-2 border-t border-[var(--border-muted)] bg-[var(--bg-canvas)]/50 px-5 py-3 rounded-b-lg">
           <button
             type="button"
+            disabled={submitting}
             onClick={onCancel}
-            className="rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+            className="rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
-            onClick={onConfirm}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium text-white transition-colors ${
+            disabled={submitting}
+            onClick={() => void handleConfirm()}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               danger
                 ? 'bg-[#DA3633] hover:bg-[#F85149]'
                 : 'bg-[var(--green-primary)] hover:bg-[var(--green-active)]'
             }`}
           >
-            {confirmLabel}
+            {submitting ? 'Working...' : confirmLabel}
           </button>
         </div>
       </div>

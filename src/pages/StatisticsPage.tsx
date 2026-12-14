@@ -173,7 +173,7 @@ export function StatisticsPage() {
           {/* Charts Grid */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Completion Rate Trend (2 cols) */}
-            <section className="lg:col-span-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+            <section className="min-w-0 lg:col-span-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -266,7 +266,7 @@ export function StatisticsPage() {
             </section>
 
             {/* Day of Week Distribution (1 col) */}
-            <section className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+            <section className="min-w-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
               <div className="mb-4">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                   Weekday distribution
@@ -341,8 +341,17 @@ export function StatisticsPage() {
                   {habitBreakdown.map(({ habit, stats }) => (
                     <tr
                       key={habit.id}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Open detailed tracker for ${habit.name}`}
                       onClick={() => openHabitDetail(habit.id)}
-                      className="cursor-pointer transition-colors hover:bg-[var(--bg-hover)]"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openHabitDetail(habit.id);
+                        }
+                      }}
+                      className="cursor-pointer transition-colors hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]"
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">

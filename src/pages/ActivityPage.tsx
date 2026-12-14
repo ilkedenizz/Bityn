@@ -156,7 +156,7 @@ export function ActivityPage() {
       {/* Two-column layout: Selected Day Inspector + Chronological Log */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* Selected Day Inspector (2 cols) */}
-        <section className="lg:col-span-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+        <section className="min-w-0 lg:col-span-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
           <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-4 py-3.5">
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-[var(--green-bright)]" />
@@ -264,7 +264,7 @@ export function ActivityPage() {
         </section>
 
         {/* Commit-style chronological log (3 cols) */}
-        <section className="lg:col-span-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+        <section className="min-w-0 lg:col-span-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
           <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-4 py-3.5">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <GitCommitHorizontal className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -308,16 +308,18 @@ export function ActivityPage() {
                         const habit = habitMap.get(record.habitId);
                         if (!habit) return null;
                         return (
-                          <span
+                          <button
                             key={record.id}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs text-[var(--text-primary)]"
+                            type="button"
+                            onClick={() => openHabitDetail(habit.id)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
                           >
                             <span
                               className="h-2 w-2 rounded-full"
                               style={{ backgroundColor: habit.color }}
                             />
                             {habit.name}
-                          </span>
+                          </button>
                         );
                       })}
                     </div>

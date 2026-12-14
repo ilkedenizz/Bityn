@@ -66,6 +66,9 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
     setWeekdays((prev) =>
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day],
     );
+    if (errors.schedule) {
+      setErrors((prev) => ({ ...prev, schedule: '' }));
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -102,10 +105,10 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       onClick={onClose}
     >
       <div
-        className="animate-fade-slide w-full max-w-lg rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        className="animate-fade-slide flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">
           <h2
             id="habit-modal-title"
             className="text-sm font-semibold text-[var(--text-primary)]"
@@ -122,53 +125,73 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="space-y-4 px-5 py-4">
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {/* Name */}
             <div>
-              <label
-                htmlFor="habit-name-input"
-                className="block text-xs font-medium text-[var(--text-primary)]"
-              >
-                Habit name <span className="text-[var(--danger)]">*</span>
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="habit-name-input"
+                  className="block text-xs font-medium text-[var(--text-primary)]"
+                >
+                  Habit name <span className="text-[var(--danger)]">*</span>
+                </label>
+                <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                  {name.trim().length}/60
+                </span>
+              </div>
               <input
                 id="habit-name-input"
                 type="text"
                 autoFocus
                 maxLength={60}
                 value={name}
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={errors.name ? 'habit-name-error' : undefined}
                 onChange={(e) => {
                   setName(e.target.value);
                   if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
                 }}
                 placeholder="e.g. Ship 1 meaningful PR, Read 20 pages, Run 5km"
-                className="mt-1.5 w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--green-bright)] focus:outline-none"
+                className={`mt-1.5 w-full rounded-md border bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none ${
+                  errors.name
+                    ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                    : 'border-[var(--border-default)] focus:border-[var(--green-bright)]'
+                }`}
               />
               {errors.name && (
-                <p className="mt-1 text-[11px] text-[var(--danger)]">{errors.name}</p>
+                <p id="habit-name-error" role="alert" className="mt-1 text-[11px] text-[var(--danger)]">
+                  {errors.name}
+                </p>
               )}
             </div>
 
             {/* Description */}
             <div>
-              <label
-                htmlFor="habit-desc-input"
-                className="block text-xs font-medium text-[var(--text-primary)]"
-              >
-                Description <span className="text-[var(--text-muted)]">(optional)</span>
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="habit-desc-input"
+                  className="block text-xs font-medium text-[var(--text-primary)]"
+                >
+                  Description <span className="text-[var(--text-muted)]">(optional)</span>
+                </label>
+                <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                  {description.trim().length}/200
+                </span>
+              </div>
               <textarea
                 id="habit-desc-input"
                 rows={2}
                 maxLength={200}
                 value={description}
+                aria-invalid={Boolean(errors.description)}
+                aria-describedby={errors.description ? 'habit-desc-error' : undefined}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Define your clear completion criteria..."
                 className="mt-1.5 w-full resize-none rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--green-bright)] focus:outline-none"
               />
               {errors.description && (
-                <p className="mt-1 text-[11px] text-[var(--danger)]">
+                <p id="habit-desc-error" role="alert" className="mt-1 text-[11px] text-[var(--danger)]">
                   {errors.description}
                 </p>
               )}
@@ -248,7 +271,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
               <span className="block text-xs font-medium text-[var(--text-primary)]">
                 Schedule
               </span>
-              <div className="mt-1.5 grid grid-cols-3 gap-2">
+              <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {(
                   [
                     { id: 'daily', label: 'Daily', desc: 'Every day' },
@@ -305,15 +328,16 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
               )}
 
               {scheduleType === 'weekly' && (
-                <div className="mt-3 flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2.5">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2.5">
                   <span className="text-xs text-[var(--text-secondary)]">
                     Target completions per week
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                       <button
                         key={n}
                         type="button"
+                        aria-pressed={weeklyTarget === n}
                         onClick={() => setWeeklyTarget(n)}
                         className={`h-7 w-7 rounded font-mono text-xs font-medium transition-colors ${
                           weeklyTarget === n
@@ -329,12 +353,12 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
               )}
 
               {errors.schedule && (
-                <p className="mt-1.5 text-[11px] text-[var(--danger)]">{errors.schedule}</p>
+                <p role="alert" className="mt-1.5 text-[11px] text-[var(--danger)]">{errors.schedule}</p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 rounded-b-lg border-t border-[var(--border-muted)] bg-[var(--bg-canvas)]/50 px-5 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-2 rounded-b-lg border-t border-[var(--border-muted)] bg-[var(--bg-canvas)]/50 px-5 py-3">
             <button
               type="button"
               onClick={onClose}

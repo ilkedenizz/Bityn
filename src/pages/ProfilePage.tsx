@@ -138,7 +138,7 @@ export function ProfilePage() {
       </div>
 
       {publicPreview && (
-        <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--green-active)]/60 bg-[var(--green-primary)]/10 px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--green-active)]/60 bg-[var(--green-primary)]/10 px-4 py-2.5 text-xs">
           <span className="text-[var(--text-primary)]">
             <strong className="font-mono text-[var(--green-bright)]">
               bityn.app/@{state.profile.username}
@@ -154,7 +154,7 @@ export function ProfilePage() {
       {/* GitHub-style 2-column profile grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
         {/* Left Identity Column */}
-        <aside className="space-y-4 lg:col-span-1">
+        <aside className="min-w-0 space-y-4 lg:col-span-1">
           <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-5">
             <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-2xl font-bold uppercase text-[var(--green-bright)]">
               {state.profile.username.slice(0, 2)}
@@ -223,7 +223,7 @@ export function ProfilePage() {
         </aside>
 
         {/* Right Overview Column */}
-        <div className="space-y-5 lg:col-span-3">
+        <div className="min-w-0 space-y-5 lg:col-span-3">
           {/* Summary Stats */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">

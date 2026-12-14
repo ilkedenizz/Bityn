@@ -310,6 +310,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             (c) => !(c.habitId === habitId && c.date === dateKey),
           ),
         }));
+        pushToast({
+          title: `Completion undone: ${habit.name}`,
+          description: dateKey === todayKey ? 'Removed from today.' : `Removed for ${dateKey}.`,
+          variant: 'info',
+          actionLabel: 'Restore',
+          onAction: () => {
+            const restored: CompletionRecord = {
+              id: `${habitId}_${dateKey}`,
+              habitId,
+              date: dateKey,
+              completedAt: new Date().toISOString(),
+            };
+            setState((prev) => {
+              if (prev.completions.some((c) => c.habitId === habitId && c.date === dateKey)) {
+                return prev;
+              }
+              return { ...prev, completions: [restored, ...prev.completions] };
+            });
+          },
+        });
         return { changed: true, completed: false };
       } else {
         const record: CompletionRecord = {
@@ -327,6 +347,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...prev,
             completions: [record, ...prev.completions],
           };
+        });
+        pushToast({
+          title: `Completed: ${habit.name}`,
+          description: dateKey === todayKey ? 'Logged for today.' : `Logged for ${dateKey}.`,
+          variant: 'success',
+          actionLabel: 'Undo',
+          onAction: () => {
+            setState((prev) => ({
+              ...prev,
+              completions: prev.completions.filter(
+                (c) => !(c.habitId === habitId && c.date === dateKey),
+              ),
+            }));
+          },
         });
         return { changed: true, completed: true };
       }

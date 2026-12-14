@@ -3,6 +3,7 @@ import { CheckSquare, LayoutGrid, List, Plus, Search } from 'lucide-react';
 import type { Habit, ScheduleType } from '../domain/types';
 import { useApp } from '../context/AppContext';
 import { calculateHabitStats } from '../utils/analytics';
+import { isHabitScheduledOnDate } from '../utils/dates';
 import { HabitRow } from '../components/habits/HabitRow';
 import { HabitTrackerCard } from '../components/habits/HabitTrackerCard';
 import { HabitModal } from '../components/habits/HabitModal';
@@ -215,6 +216,7 @@ export function HabitsPage() {
               weekStartsOn={state.preferences.weekStartsOn}
               todayKey={todayKey}
               completedToday={isHabitCompletedOnDate(habit.id, todayKey)}
+              scheduledToday={isHabitScheduledOnDate(habit, todayKey)}
               onToggleToday={() => toggleCompletion(habit.id, todayKey)}
               onOpenDetail={() => openHabitDetail(habit.id)}
               onEdit={() => handleOpenEdit(habit)}

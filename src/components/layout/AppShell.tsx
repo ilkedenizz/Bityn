@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -51,6 +51,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     openQuickAddModal,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileMenuOpen]);
 
   const streak = useMemo(
     () => calculateOverallStreak(state.completions, todayKey),
@@ -192,6 +201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open navigation menu'}
             className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-1.5 text-[var(--text-primary)]"
           >
@@ -220,10 +230,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Mobile Slide-Down Drawer */}
+      {/* Mobile Slide-Over Drawer */}
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div

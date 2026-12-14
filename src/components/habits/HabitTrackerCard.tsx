@@ -3,7 +3,6 @@ import {
   ChevronRight,
   Flame,
   Pencil,
-  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import type { CompletionRecord, Habit, HabitStats, ThemeMode } from '../../domain/types';
@@ -19,6 +18,7 @@ interface HabitTrackerCardProps {
   weekStartsOn: 0 | 1;
   todayKey: string;
   completedToday: boolean;
+  scheduledToday: boolean;
   onToggleToday: () => void;
   onOpenDetail: () => void;
   onEdit?: () => void;
@@ -33,11 +33,18 @@ export function HabitTrackerCard({
   weekStartsOn,
   todayKey,
   completedToday,
+  scheduledToday,
   onToggleToday,
   onOpenDetail,
   onEdit,
   onDelete,
 }: HabitTrackerCardProps) {
+  const statusText = completedToday
+    ? 'Completed'
+    : scheduledToday
+      ? 'Due today'
+      : 'Off-schedule';
+
   return (
     <article
       onClick={onOpenDetail}
@@ -50,17 +57,29 @@ export function HabitTrackerCard({
         }
       }}
       aria-label={`Open details for ${habit.name}`}
-      className="group relative flex flex-col justify-between overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--text-muted)]/80"
+      style={
+        completedToday
+          ? { borderColor: `${habit.color}55` }
+          : undefined
+      }
+      className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border bg-[var(--bg-surface)] transition-colors ${
+        completedToday
+          ? 'hover:border-[var(--text-muted)]'
+          : 'border-[var(--border-default)] hover:border-[var(--text-muted)]/80'
+      }`}
     >
       {/* Subtle habit color top accent strip */}
       <div
-        className="h-[2.5px] w-full opacity-90"
-        style={{ backgroundColor: habit.color }}
+        className="h-[2.5px] w-full transition-opacity"
+        style={{
+          backgroundColor: habit.color,
+          opacity: completedToday ? 1 : scheduledToday ? 0.85 : 0.4,
+        }}
         aria-hidden="true"
       />
 
-      <div className="p-4">
-        {/* Card Header: Icon, Name, Schedule, Complete Button */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
+        {/* Card Header: Icon, Name, Status, Complete Action */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <div
@@ -75,31 +94,37 @@ export function HabitTrackerCard({
             </div>
 
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--text-primary)]">
-                  {habit.name}
-                </h3>
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: habit.color }}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+              <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                {habit.name}
+              </h3>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                 <span className="font-mono">{describeSchedule(habit)}</span>
                 {habit.schedule.type === 'weekly' && (
                   <span className="font-mono tabular-nums text-[var(--text-muted)]">
-                    · {stats.thisWeekCount}/{stats.thisWeekTarget} this wk
+                    · {stats.thisWeekCount}/{stats.thisWeekTarget} wk
                   </span>
                 )}
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
                     completedToday
-                      ? 'bg-[var(--green-primary)]/15 text-[var(--green-bright)]'
-                      : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                      ? 'bg-[var(--green-primary)]/18 text-[var(--green-bright)]'
+                      : scheduledToday
+                        ? 'border border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
                   }`}
                 >
-                  {completedToday ? 'Completed today' : 'Pending today'}
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor: completedToday
+                        ? habit.color
+                        : scheduledToday
+                          ? 'var(--warning)'
+                          : 'var(--text-muted)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  {statusText}
                 </span>
               </div>
             </div>
@@ -118,6 +143,7 @@ export function HabitTrackerCard({
                 ? `Undo today's completion for ${habit.name}`
                 : `Complete ${habit.name} for today`
             }
+            title={completedToday ? 'Click to undo today' : 'Mark completed for today'}
             style={
               completedToday
                 ? {
@@ -129,26 +155,17 @@ export function HabitTrackerCard({
             }
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all ${
               completedToday
-                ? 'hover:opacity-90'
-                : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--text-muted)]'
+                ? 'hover:opacity-85'
+                : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-bright)]/70'
             }`}
           >
-            {completedToday ? (
-              <>
-                <Check className="h-3.5 w-3.5 stroke-[2.75]" />
-                <span>Done</span>
-              </>
-            ) : (
-              <>
-                <Check className="h-3.5 w-3.5" />
-                <span>Complete</span>
-              </>
-            )}
+            <Check className={`h-3.5 w-3.5 ${completedToday ? 'stroke-[2.75]' : ''}`} />
+            <span>{completedToday ? 'Done' : 'Complete'}</span>
           </button>
         </div>
 
         {/* Independent Habit Contribution Graph Preview */}
-        <div className="mt-4 rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] p-2.5">
+        <div className="mt-4 min-w-0 rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] p-2.5">
           <HabitContributionGraph
             habit={habit}
             completions={completions}
@@ -162,8 +179,8 @@ export function HabitTrackerCard({
         </div>
 
         {/* Card Footer: Metrics & Secondary Controls */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span
               className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-primary)]"
               title={`Current streak: ${stats.streak.current} ${stats.streak.unit}`}
@@ -180,16 +197,16 @@ export function HabitTrackerCard({
               </span>
             </span>
 
-            <span className="text-[var(--border-default)]">·</span>
+            <span className="text-[var(--border-default)]" aria-hidden="true">·</span>
 
             <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
               <strong className="font-semibold text-[var(--text-primary)]">
                 {stats.totalCompletions}
               </strong>{' '}
-              {stats.totalCompletions === 1 ? 'total' : 'totals'}
+              {stats.totalCompletions === 1 ? 'log' : 'logs'}
             </span>
 
-            <span className="text-[var(--border-default)]">·</span>
+            <span className="text-[var(--border-default)]" aria-hidden="true">·</span>
 
             <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
               <strong className="font-semibold text-[var(--text-primary)]">
@@ -199,21 +216,7 @@ export function HabitTrackerCard({
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            {completedToday && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleToday();
-                }}
-                title="Undo today's completion"
-                aria-label={`Undo completion for ${habit.name}`}
-                className="rounded p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-            )}
+          <div className="flex items-center gap-0.5">
             {onEdit && (
               <button
                 type="button"
@@ -242,7 +245,7 @@ export function HabitTrackerCard({
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             )}
-            <span className="inline-flex items-center gap-0.5 pl-1 text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+            <span className="inline-flex items-center gap-0.5 pl-1.5 text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
               Details
               <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </span>
