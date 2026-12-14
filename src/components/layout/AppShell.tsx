@@ -1,0 +1,310 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Activity,
+  Award,
+  BarChart3,
+  CheckSquare,
+  Flame,
+  LayoutDashboard,
+  Menu,
+  Plus,
+  Settings,
+  User,
+  X,
+} from 'lucide-react';
+import type { NavSection } from '../../domain/types';
+import { useApp } from '../../context/AppContext';
+import { calculateOverallStreak } from '../../utils/streaks';
+import { BrandMark } from './BrandMark';
+
+interface NavItem {
+  id: NavSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'habits', label: 'Habits', icon: CheckSquare },
+  { id: 'activity', label: 'Activity', icon: Activity },
+  { id: 'statistics', label: 'Statistics', icon: BarChart3 },
+  { id: 'achievements', label: 'Achievements', icon: Award },
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'settings', label: 'Settings', icon: Settings },
+];
+
+const MOBILE_BOTTOM_NAV: NavSection[] = [
+  'dashboard',
+  'habits',
+  'activity',
+  'statistics',
+  'profile',
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const {
+    state,
+    todayKey,
+    activeSection,
+    setActiveSection,
+    achievements,
+    openQuickAddModal,
+  } = useApp();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const streak = useMemo(
+    () => calculateOverallStreak(state.completions, todayKey),
+    [state.completions, todayKey],
+  );
+
+  const unlockedCount = useMemo(
+    () => achievements.filter((a) => a.unlocked).length,
+    [achievements],
+  );
+
+  const activeHabitsCount = useMemo(
+    () => state.habits.filter((h) => !h.archived).length,
+    [state.habits],
+  );
+
+  const handleNav = (id: NavSection) => {
+    setActiveSection(id);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] lg:flex">
+        {/* Brand header */}
+        <div className="flex items-center gap-2.5 border-b border-[var(--border-muted)] px-4 py-4">
+          <BrandMark size={30} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-sm font-bold tracking-wider text-[var(--text-primary)]">
+                BITYN
+              </span>
+              <span className="rounded border border-[var(--border-default)] bg-[var(--bg-canvas)] px-1 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
+                v1.0
+              </span>
+            </div>
+            <p className="truncate text-[10px] text-[var(--text-secondary)]">
+              Build. Improve. Track. Your Next.
+            </p>
+          </div>
+        </div>
+
+        {/* Quick add button */}
+        <div className="px-3 pt-3.5 pb-2">
+          <button
+            type="button"
+            onClick={openQuickAddModal}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--green-primary)] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New habit
+          </button>
+        </div>
+
+        {/* Navigation links */}
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2" aria-label="Main navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
+            const badge =
+              item.id === 'habits'
+                ? activeHabitsCount
+                : item.id === 'achievements'
+                  ? `${unlockedCount}/${achievements.length}`
+                  : null;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {active && (
+                  <span
+                    className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r bg-[var(--green-bright)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="flex items-center gap-2.5">
+                  <Icon
+                    className={`h-4 w-4 ${
+                      active ? 'text-[var(--green-bright)]' : 'text-[var(--text-muted)]'
+                    }`}
+                  />
+                  {item.label}
+                </span>
+                {badge !== null && (
+                  <span className="rounded-full bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text-secondary)]">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Footer telemetry / profile card */}
+        <div className="border-t border-[var(--border-muted)] p-3">
+          <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2">
+            <button
+              type="button"
+              onClick={() => handleNav('profile')}
+              className="flex min-w-0 items-center gap-2 text-left"
+            >
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-xs font-semibold uppercase text-[var(--green-bright)]">
+                {state.profile.username.slice(0, 2)}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                  @{state.profile.username}
+                </p>
+                <p className="font-mono text-[10px] text-[var(--text-secondary)]">
+                  {state.completions.length} logs
+                </p>
+              </div>
+            </button>
+            <div
+              className="flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-[var(--green-bright)]"
+              title={`Current streak: ${streak.current} days`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              {streak.current}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open navigation menu'}
+            className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-1.5 text-[var(--text-primary)]"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+          <div className="flex items-center gap-2">
+            <BrandMark size={24} />
+            <span className="font-mono text-sm font-bold tracking-wider">BITYN</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-xs tabular-nums">
+            <Flame className="h-3.5 w-3.5 text-[var(--green-bright)]" />
+            <span>{streak.current}d</span>
+          </div>
+          <button
+            type="button"
+            onClick={openQuickAddModal}
+            aria-label="New habit"
+            className="inline-flex items-center gap-1 rounded-md bg-[var(--green-primary)] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--green-active)]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">New</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Down Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="animate-fade-slide w-64 max-w-[80vw] h-full border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BrandMark size={24} />
+                <span className="font-mono text-sm font-bold tracking-wider">BITYN</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close drawer"
+                className="rounded p-1 text-[var(--text-secondary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNav(item.id)}
+                    className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium ${
+                      active
+                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 ${
+                        active ? 'text-[var(--green-bright)]' : 'text-[var(--text-muted)]'
+                      }`}
+                    />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <main className="min-w-0 pb-20 lg:pl-60 lg:pb-10">
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          {children}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-default)] bg-[var(--bg-surface)]/95 px-2 py-1.5 backdrop-blur lg:hidden"
+      >
+        {MOBILE_BOTTOM_NAV.map((id) => {
+          const item = NAV_ITEMS.find((n) => n.id === id)!;
+          const Icon = item.icon;
+          const active = activeSection === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => handleNav(id)}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center gap-0.5 rounded-md px-2.5 py-1 text-[10px] font-medium ${
+                active ? 'text-[var(--green-bright)]' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
