@@ -207,43 +207,21 @@ export function CalendarPage() {
           } in ${calendarData.monthLabel.split(' ')[0]}`}
           icon={<CheckCircle2 className="h-4 w-4" />}
         />
-        <div
+        <StatCard
+          label="Most successful day"
+          value={calendarData.bestDay ? formatShortDate(calendarData.bestDay.date) : '—'}
+          sublabel={
+            calendarData.bestDay
+              ? `${calendarData.bestDay.completedCount} completed · ${calendarData.bestDay.completionRate}%`
+              : 'No completions this month'
+          }
+          icon={<Trophy className="h-4 w-4" />}
           onClick={
             calendarData.bestDay
               ? () => setSelectedDate(calendarData.bestDay!.date)
               : undefined
           }
-          role={calendarData.bestDay ? 'button' : undefined}
-          tabIndex={calendarData.bestDay ? 0 : undefined}
-          onKeyDown={
-            calendarData.bestDay
-              ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelectedDate(calendarData.bestDay!.date);
-                  }
-                }
-              : undefined
-          }
-          className={`rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3.5 transition-colors ${
-            calendarData.bestDay ? 'hover:border-[var(--green-bright)]/60' : ''
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium tracking-wide text-[var(--text-secondary)]">
-              Most successful day
-            </span>
-            <Trophy className="h-4 w-4 text-[var(--text-muted)]" />
-          </div>
-          <div className="mt-2 font-mono text-xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)] sm:text-2xl">
-            {calendarData.bestDay ? formatShortDate(calendarData.bestDay.date) : '—'}
-          </div>
-          <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">
-            {calendarData.bestDay
-              ? `${calendarData.bestDay.completedCount} completed · ${calendarData.bestDay.completionRate}%`
-              : 'No completions this month'}
-          </p>
-        </div>
+        />
         <StatCard
           label="Daily intensity"
           value={`${calendarData.averageDailyActivity}/d`}
@@ -299,13 +277,13 @@ export function CalendarPage() {
             </div>
           </div>
 
-          <div className="p-3 sm:p-4">
+          <div className="p-2.5 sm:p-4">
             {/* Weekday Headers */}
-            <div className="mb-2 grid grid-cols-7 gap-1.5 text-center">
+            <div className="mb-1.5 grid grid-cols-7 gap-1 text-center sm:mb-2 sm:gap-1.5">
               {weekdayHeaders.map((wd) => (
                 <div
                   key={wd}
-                  className="py-1 font-mono text-[11px] font-medium text-[var(--text-secondary)]"
+                  className="py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] sm:text-[11px]"
                 >
                   {WEEKDAY_LABELS[wd].short}
                 </div>
@@ -314,7 +292,7 @@ export function CalendarPage() {
 
             {/* Day Matrix */}
             <div
-              className="grid grid-cols-7 gap-1.5"
+              className="grid grid-cols-7 gap-1 sm:gap-1.5"
               role="grid"
               aria-label={`${calendarData.monthLabel} habit calendar`}
             >
@@ -346,7 +324,7 @@ export function CalendarPage() {
                           }
                         : undefined
                     }
-                    className={`group relative flex min-h-[60px] flex-col justify-between rounded-md border p-1.5 text-left transition-all sm:min-h-[72px] sm:p-2 ${
+                    className={`group relative flex min-h-[50px] flex-col justify-between rounded-md border p-1 text-left transition-all sm:min-h-[70px] sm:p-2 ${
                       !day.isCurrentMonth ? 'opacity-40' : ''
                     } ${
                       day.isFuture

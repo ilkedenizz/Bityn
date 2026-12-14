@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { formatTimeAgo } from '../../utils/dates';
 import { getNotificationPreferences } from '../../utils/reminders';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 interface NotificationCenterProps {
   open: boolean;
@@ -35,14 +36,7 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const drawerRef = useModalAccessibility(open, onClose);
 
   const notifPrefs = useMemo(
     () => getNotificationPreferences(state.preferences.notifications),
@@ -71,7 +65,9 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
       onClick={onClose}
     >
       <div
-        className="animate-fade-slide flex h-full w-full max-w-md flex-col border-l border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={drawerRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide flex h-full w-full max-w-md flex-col border-y-0 border-r-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

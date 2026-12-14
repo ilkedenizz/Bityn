@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -26,6 +26,7 @@ import {
   renderProfileCardSvg,
   renderProfileCardToPngBlob,
 } from '../../utils/profileCard';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 interface ShareProfileCardModalProps {
   open: boolean;
@@ -60,14 +61,7 @@ export function ShareProfileCardModal({ open, onClose }: ShareProfileCardModalPr
   const [exportingPng, setExportingPng] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const modalRef = useModalAccessibility(open, onClose);
 
   const privacy = useMemo(() => getProfilePrivacy(state.profile), [state.profile]);
   const avatarColor = state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR;
@@ -145,7 +139,9 @@ export function ShareProfileCardModal({ open, onClose }: ShareProfileCardModalPr
       onClick={onClose}
     >
       <div
-        className="animate-fade-slide flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

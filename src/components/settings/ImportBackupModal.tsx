@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BackupInspectionSummary } from '../../utils/backup';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 interface ImportBackupModalProps {
   open: boolean;
@@ -37,12 +38,9 @@ export function ImportBackupModal({
     if (!open) return;
     setMode('merge');
     setReplaceAcknowledged(false);
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onCancel]);
+  }, [open]);
+
+  const modalRef = useModalAccessibility(open, onCancel);
 
   if (!open || !summary) return null;
 
@@ -62,7 +60,9 @@ export function ImportBackupModal({
       onClick={onCancel}
     >
       <div
-        className="animate-fade-slide flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

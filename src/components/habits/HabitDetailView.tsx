@@ -35,6 +35,7 @@ import {
   toLocalDateKey,
 } from '../../utils/dates';
 import { describeReminderDays } from '../../utils/reminders';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 import { HabitIcon } from './HabitIcon';
 import { HabitContributionGraph } from '../graph/HabitContributionGraph';
 import { HabitModal } from './HabitModal';
@@ -68,16 +69,9 @@ export function HabitDetailView() {
     setShowAllHistory(false);
   }, [selectedHabitId]);
 
-  useEffect(() => {
-    if (!habit) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !editOpen && !deleteOpen) {
-        closeHabitDetail();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [habit, editOpen, deleteOpen, closeHabitDetail]);
+  const modalRef = useModalAccessibility(Boolean(habit), closeHabitDetail, {
+    disabled: editOpen || deleteOpen,
+  });
 
   const habitCompletions = useMemo(() => {
     if (!habit) return [];
@@ -149,7 +143,9 @@ export function HabitDetailView() {
       onClick={closeHabitDetail}
     >
       <div
-        className="animate-fade-slide flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top color strip */}

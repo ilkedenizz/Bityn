@@ -274,7 +274,7 @@ export function DashboardPage() {
           </div>
 
           {/* Daily Progress Banner */}
-          <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3.5">
+          <div className="bityn-surface-card rounded-md px-4 py-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
@@ -288,15 +288,23 @@ export function DashboardPage() {
                       : `${todaySummary.completedScheduledCount} of ${scheduledCount} done · ${pendingTodayCount} remaining`}
                 </span>
               </div>
-              <span
-                className={`font-mono text-xs font-semibold tabular-nums ${
-                  dailyPct === 100 && scheduledCount > 0
-                    ? 'text-[var(--green-bright)]'
-                    : 'text-[var(--text-primary)]'
-                }`}
-              >
-                {dailyPct}%
-              </span>
+              <div className="flex items-center gap-2">
+                {dailyPct === 100 && scheduledCount > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--green-primary)]/18 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--green-bright)]">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    All done
+                  </span>
+                )}
+                <span
+                  className={`font-mono text-sm font-semibold tabular-nums ${
+                    dailyPct === 100 && scheduledCount > 0
+                      ? 'text-[var(--green-bright)]'
+                      : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  {dailyPct}%
+                </span>
+              </div>
             </div>
             <div
               className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"

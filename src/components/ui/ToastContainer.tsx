@@ -10,7 +10,7 @@ export function ToastContainer() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-full max-w-sm flex-col gap-2 md:bottom-5"
+      className="pointer-events-none fixed right-3 bottom-20 left-3 z-[70] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-full sm:max-w-sm md:bottom-5"
     >
       {toasts.map((toast) => {
         const icon =
@@ -29,7 +29,7 @@ export function ToastContainer() {
         return (
           <div
             key={toast.id}
-            className={`animate-fade-slide pointer-events-auto flex items-start gap-3 rounded-md border px-3.5 py-3 shadow-lg ${
+            className={`animate-toast-in pointer-events-auto flex items-start gap-3 rounded-md border px-3.5 py-3 shadow-lg ${
               toast.variant === 'achievement'
                 ? 'border-[var(--green-active)] bg-[var(--bg-surface)]'
                 : 'border-[var(--border-default)] bg-[var(--bg-surface)]'

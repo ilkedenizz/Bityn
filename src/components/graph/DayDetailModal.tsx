@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import { Calendar, Check, Lock, RotateCcw, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 import {
   describeSchedule,
   formatReadableDate,
@@ -17,14 +17,7 @@ interface DayDetailModalProps {
 export function DayDetailModal({ dateKey, onClose }: DayDetailModalProps) {
   const { state, todayKey, isHabitCompletedOnDate, toggleCompletion } = useApp();
 
-  useEffect(() => {
-    if (!dateKey) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [dateKey, onClose]);
+  const modalRef = useModalAccessibility(Boolean(dateKey), onClose);
 
   if (!dateKey) return null;
 
@@ -43,7 +36,9 @@ export function DayDetailModal({ dateKey, onClose }: DayDetailModalProps) {
       onClick={onClose}
     >
       <div
-        className="animate-fade-slide flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">

@@ -18,6 +18,10 @@
   --danger-bg: rgba(248, 81, 73, 0.12);
   --warning: #d29922;
   --cell-outline: rgba(255, 255, 255, 0.05);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --selection-bg: rgba(35, 134, 54, 0.38);
+  --selection-text: #e6edf3;
   color-scheme: dark;
 }
 
@@ -30,7 +34,7 @@
   --border-muted: #373e47;
   --text-primary: #adbac7;
   --text-secondary: #768390;
-  --text-muted: #636e7b;
+  --text-muted: #6c7785;
   --green-primary: #347d39;
   --green-active: #46954a;
   --green-bright: #57ab5a;
@@ -38,6 +42,10 @@
   --danger-bg: rgba(229, 83, 75, 0.14);
   --warning: #c69026;
   --cell-outline: rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --selection-bg: rgba(52, 125, 57, 0.36);
+  --selection-text: #cdd9e5;
   color-scheme: dark;
 }
 
@@ -49,15 +57,19 @@
   --border-default: #d0d7de;
   --border-muted: #e5e8ec;
   --text-primary: #1f2328;
-  --text-secondary: #656d76;
-  --text-muted: #8c959f;
+  --text-secondary: #59636e;
+  --text-muted: #6e7781;
   --green-primary: #1f883d;
   --green-active: #1a7f37;
-  --green-bright: #2da44e;
+  --green-bright: #1a7f37;
   --danger: #cf222e;
-  --danger-bg: rgba(207, 34, 46, 0.1);
+  --danger-bg: rgba(207, 34, 46, 0.08);
   --warning: #9a6700;
-  --cell-outline: rgba(27, 31, 35, 0.06);
+  --cell-outline: rgba(27, 31, 35, 0.07);
+  --shadow-card: 0 1px 2px rgba(31, 35, 40, 0.05);
+  --shadow-elevated: 0 12px 28px rgba(31, 35, 40, 0.14);
+  --selection-bg: rgba(31, 136, 61, 0.22);
+  --selection-text: #1f2328;
   color-scheme: light;
 }
 
@@ -76,6 +88,12 @@
       sans-serif;
     overflow-x: hidden;
     min-height: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--selection-bg);
+    color: var(--selection-text);
   }
 
   code,
@@ -91,9 +109,23 @@
       monospace;
   }
 
+  button,
+  [role="button"],
+  select,
+  input,
+  textarea {
+    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+    transition-duration: 140ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.985);
   }
 
   *:focus-visible {
@@ -102,7 +134,7 @@
   }
 }
 
-/* Custom subtle scrollbars */
+/* Shared subtle scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -121,17 +153,77 @@
   background: var(--text-muted);
 }
 
+/* Restrained, crisp micro-animations */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(6px) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
 .animate-fade-slide {
-  animation: fadeSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeSlideUp 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-toast-in {
+  animation: toastIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-check-pop {
+  animation: checkPop 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bityn-surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-card);
+}
+
+.bityn-modal-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Full reduced-motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  button:not(:disabled):active {
+    transform: none !important;
+  }
 }

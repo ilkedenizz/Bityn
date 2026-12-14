@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -21,6 +21,7 @@ import { getProfileInitials } from '../../utils/profileCard';
 import { DEFAULT_AVATAR_COLOR } from '../../domain/constants';
 import { BrandMark } from './BrandMark';
 import { NotificationCenter } from '../notifications/NotificationCenter';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 interface NavItem {
   id: NavSection;
@@ -60,14 +61,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [mobileMenuOpen]);
+  const mobileDrawerRef = useModalAccessibility(mobileMenuOpen, () =>
+    setMobileMenuOpen(false),
+  );
 
   const streak = useMemo(
     () => calculateOverallStreak(state.completions, todayKey),
@@ -292,7 +288,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="animate-fade-slide w-64 max-w-[80vw] h-full border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
+            ref={mobileDrawerRef}
+            tabIndex={-1}
+            className="bityn-modal-panel animate-fade-slide h-full w-64 max-w-[82vw] border-y-0 border-l-0 p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -360,7 +358,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => handleNav(id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center gap-0.5 rounded-md px-2.5 py-1 text-[10px] font-medium ${
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1 text-[10px] font-medium ${
                 active ? 'text-[var(--green-bright)]' : 'text-[var(--text-secondary)]'
               }`}
             >

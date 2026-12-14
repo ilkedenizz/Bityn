@@ -11,6 +11,7 @@ import {
 import { validateHabitInput, type HabitFormInput } from '../../utils/validation';
 import { useApp } from '../../context/AppContext';
 import { getNotificationPreferences } from '../../utils/reminders';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 import { HabitIcon } from './HabitIcon';
 
 interface HabitModalProps {
@@ -76,14 +77,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
     setErrors({});
   }, [open, editingHabit, notifPrefs.defaultReminderTime]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const modalRef = useModalAccessibility(open, onClose);
 
   if (!open) return null;
 
@@ -143,7 +137,9 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       onClick={onClose}
     >
       <div
-        className="animate-fade-slide flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">

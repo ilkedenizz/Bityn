@@ -1,8 +1,11 @@
 import {
   Bell,
   Check,
+  CheckCircle2,
   ChevronRight,
+  Clock,
   Flame,
+  MinusCircle,
   Pencil,
   Trash2,
 } from 'lucide-react';
@@ -63,10 +66,10 @@ export function HabitTrackerCard({
           ? { borderColor: `${habit.color}55` }
           : undefined
       }
-      className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border bg-[var(--bg-surface)] transition-colors ${
+      className={`bityn-surface-card group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-lg transition-colors ${
         completedToday
           ? 'hover:border-[var(--text-muted)]'
-          : 'border-[var(--border-default)] hover:border-[var(--text-muted)]/80'
+          : 'hover:border-[var(--text-muted)]/80'
       }`}
     >
       {/* Subtle habit color top accent strip */}
@@ -123,17 +126,13 @@ export function HabitTrackerCard({
                         : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
                   }`}
                 >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{
-                      backgroundColor: completedToday
-                        ? habit.color
-                        : scheduledToday
-                          ? 'var(--warning)'
-                          : 'var(--text-muted)',
-                    }}
-                    aria-hidden="true"
-                  />
+                  {completedToday ? (
+                    <CheckCircle2 className="h-2.5 w-2.5 shrink-0" style={{ color: habit.color }} aria-hidden="true" />
+                  ) : scheduledToday ? (
+                    <Clock className="h-2.5 w-2.5 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+                  ) : (
+                    <MinusCircle className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                  )}
                   {statusText}
                 </span>
               </div>
@@ -163,9 +162,9 @@ export function HabitTrackerCard({
                   }
                 : undefined
             }
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-all sm:px-3 ${
               completedToday
-                ? 'hover:opacity-85'
+                ? 'animate-check-pop hover:opacity-85'
                 : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-bright)]/70'
             }`}
           >

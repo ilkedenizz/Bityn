@@ -6,24 +6,53 @@ interface StatCardProps {
   sublabel?: string;
   icon?: React.ReactNode;
   accent?: boolean;
+  onClick?: () => void;
 }
 
-export function StatCard({ label, value, sublabel, icon, accent = false }: StatCardProps) {
+export function StatCard({
+  label,
+  value,
+  sublabel,
+  icon,
+  accent = false,
+  onClick,
+}: StatCardProps) {
+  const interactive = Boolean(onClick);
+
   return (
-    <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3.5 transition-colors hover:border-[var(--text-muted)]/60">
+    <div
+      onClick={onClick}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+      className={`bityn-surface-card min-w-0 rounded-md px-3.5 py-3 transition-colors sm:px-4 sm:py-3.5 ${
+        interactive
+          ? 'hover:border-[var(--green-bright)]/60'
+          : 'hover:border-[var(--text-muted)]/60'
+      }`}
+    >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wide text-[var(--text-secondary)]">
+        <span className="truncate text-[11px] font-medium tracking-wide text-[var(--text-secondary)] sm:text-xs">
           {label}
         </span>
         {icon && (
-          <span className="text-[var(--text-muted)]" aria-hidden="true">
+          <span className="shrink-0 text-[var(--text-muted)]" aria-hidden="true">
             {icon}
           </span>
         )}
       </div>
-      <div className="mt-2 flex items-baseline gap-2">
+      <div className="mt-1.5 flex items-baseline gap-2 sm:mt-2">
         <span
-          className={`font-mono text-2xl font-semibold tracking-tight tabular-nums ${
+          className={`font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${
             accent ? 'text-[var(--green-bright)]' : 'text-[var(--text-primary)]'
           }`}
         >
@@ -31,7 +60,9 @@ export function StatCard({ label, value, sublabel, icon, accent = false }: StatC
         </span>
       </div>
       {sublabel && (
-        <p className="mt-1 text-xs text-[var(--text-secondary)] truncate">{sublabel}</p>
+        <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)] sm:text-xs">
+          {sublabel}
+        </p>
       )}
     </div>
   );

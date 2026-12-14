@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -25,16 +26,10 @@ export function ConfirmDialog({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!open) {
-      setSubmitting(false);
-      return;
-    }
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onCancel();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, submitting, onCancel]);
+    if (!open) setSubmitting(false);
+  }, [open]);
+
+  const modalRef = useModalAccessibility(open, onCancel, { disabled: submitting });
 
   if (!open) return null;
 
@@ -57,7 +52,9 @@ export function ConfirmDialog({
       onClick={onCancel}
     >
       <div
-        className="animate-fade-slide w-full max-w-md rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="bityn-modal-panel animate-fade-slide w-full max-w-md rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-[var(--border-muted)] px-5 py-4">

@@ -29,6 +29,7 @@ import { HabitContributionGraph } from '../components/graph/HabitContributionGra
 import { HabitIcon } from '../components/habits/HabitIcon';
 import { DayDetailModal } from '../components/graph/DayDetailModal';
 import { ShareProfileCardModal } from '../components/profile/ShareProfileCardModal';
+import { StatCard } from '../components/ui/StatCard';
 import { describeSchedule } from '../utils/dates';
 import { getProfileInitials, getProfilePrivacy } from '../utils/profileCard';
 
@@ -397,47 +398,33 @@ export function ProfilePage() {
 
         {/* Right Overview Column */}
         <div className="min-w-0 space-y-5 lg:col-span-3">
-          {/* 4-Card Summary Metrics */}
+          {/* 4-Card Summary Metrics (unified StatCard design language) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>Current streak</span>
-                <Flame className="h-4 w-4 text-[var(--green-bright)]" />
-              </div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--green-bright)]">
-                {streak.current}d
-              </div>
-            </div>
-
-            <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>Longest streak</span>
-                <Trophy className="h-4 w-4 text-[var(--text-muted)]" />
-              </div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-                {streak.longest}d
-              </div>
-            </div>
-
-            <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>Completions</span>
-                <CheckCircle2 className="h-4 w-4 text-[var(--text-muted)]" />
-              </div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-                {state.completions.length.toLocaleString()}
-              </div>
-            </div>
-
-            <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>Total habits</span>
-                <Layers className="h-4 w-4 text-[var(--text-muted)]" />
-              </div>
-              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-                {activeHabits.length}
-              </div>
-            </div>
+            <StatCard
+              label="Current streak"
+              value={`${streak.current}d`}
+              sublabel={streak.activeToday ? 'Active today' : 'Pending today'}
+              icon={<Flame className="h-4 w-4 text-[var(--green-bright)]" />}
+              accent={streak.current > 0}
+            />
+            <StatCard
+              label="Longest streak"
+              value={`${streak.longest}d`}
+              sublabel="All-time best"
+              icon={<Trophy className="h-4 w-4" />}
+            />
+            <StatCard
+              label="Completions"
+              value={state.completions.length.toLocaleString()}
+              sublabel="Verified total"
+              icon={<CheckCircle2 className="h-4 w-4" />}
+            />
+            <StatCard
+              label="Total habits"
+              value={activeHabits.length}
+              sublabel="Active trackers"
+              icon={<Layers className="h-4 w-4" />}
+            />
           </div>
 
           {/* Most Consistent Habit Highlight */}
