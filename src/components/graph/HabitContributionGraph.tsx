@@ -1,5 +1,13 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import type { CompletionRecord, Habit, ThemeMode } from '../../domain/types';
 import { WEEKDAY_LABELS } from '../../domain/constants';
 import {
@@ -9,7 +17,7 @@ import {
   type HabitContributionDay,
 } from '../../utils/analytics';
 import { generateHabitColorScale } from '../../utils/colors';
-import { formatReadableDate } from '../../utils/dates';
+import { formatReadableDate, toLocalDateKey } from '../../utils/dates';
 
 interface HabitContributionGraphProps {
   habit: Habit;
@@ -20,7 +28,7 @@ interface HabitContributionGraphProps {
   variant?: 'preview' | 'full';
   /** Number of rolling days for preview mode (default 140 = 20 weeks) */
   previewDays?: number;
-  /** Called when a non-future cell is clicked */
+  /** Called only when the user explicitly confirms completing/undoing a non-future date */
   onToggleDate?: (dateKey: string) => void;
   /** Optional override when clicking a preview cell opens detail instead of toggling */
   onPreviewCellClick?: () => void;
@@ -45,7 +53,15 @@ export function HabitContributionGraph({
 }: HabitContributionGraphProps) {
   const currentYear = Number(todayKey.slice(0, 4));
   const [period, setPeriod] = useState<GraphPeriod>('rolling');
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  // Reset local graph view state cleanly when switching to another habit
+  useEffect(() => {
+    setPeriod('rolling');
+    setSelectedDateKey(null);
+    setTooltip(null);
+  }, [habit.id]);
 
   const availableYears = useMemo(
     () => getHabitAvailableYears(habit, completions, todayKey),
@@ -63,6 +79,20 @@ export function HabitContributionGraph({
     [habit, completions, variant, period, previewDays, weekStartsOn, todayKey],
   );
 
+  const selectedDay = useMemo(() => {
+    if (!selectedDateKey) return null;
+    for (const week of grid.weeks) {
+      const found = week.find((d) => d.date === selectedDateKey && d.isInRange);
+      if (found) return found;
+    }
+    return null;
+  }, [grid.weeks, selectedDateKey]);
+
+  const habitCreatedDate = useMemo(
+    () => toLocalDateKey(habit.createdAt),
+    [habit.createdAt],
+  );
+
   const scale = useMemo(
     () => generateHabitColorScale(habit.color, theme),
     [habit.color, theme],
@@ -78,17 +108,17 @@ export function HabitContributionGraph({
   const cellGap = 3;
   const pitch = cellSize + cellGap;
 
-  const activeNumericYear = period === 'rolling' ? currentYear : period;
   const minYear = Math.min(...availableYears, currentYear - 3);
-  const canGoPrevYear = activeNumericYear > minYear;
-  const canGoNextYear = period !== 'rolling' && activeNumericYear < currentYear;
+  const canGoPrevYear = period === 'rolling' || period > minYear;
+  const canGoNextYear = period !== 'rolling';
 
   const handlePrevYear = () => {
     if (period === 'rolling') {
-      setPeriod(currentYear - 1);
+      setPeriod(currentYear);
     } else if (period > minYear) {
       setPeriod(period - 1);
     }
+    setSelectedDateKey(null);
   };
 
   const handleNextYear = () => {
@@ -99,15 +129,17 @@ export function HabitContributionGraph({
         setPeriod(period + 1);
       }
     }
+    setSelectedDateKey(null);
   };
 
   const handleCellClick = (day: HabitContributionDay) => {
     if (day.isFuture || !day.isInRange) return;
-    if (variant === 'preview' && onPreviewCellClick) {
-      onPreviewCellClick();
+    if (variant === 'preview') {
+      onPreviewCellClick?.();
       return;
     }
-    onToggleDate?.(day.date);
+    // Select the day for explicit inspection & action instead of mutating silently on click
+    setSelectedDateKey((prev) => (prev === day.date ? null : day.date));
   };
 
   const renderTooltip = () => {
@@ -119,7 +151,7 @@ export function HabitContributionGraph({
         ? 'Completed'
         : day.scheduled
           ? 'Not completed'
-          : 'No log';
+          : 'No completion';
 
     return (
       <div
@@ -162,7 +194,7 @@ export function HabitContributionGraph({
               {grid.monthLabels.map((m) => (
                 <span
                   key={`${m.weekIndex}-${m.label}`}
-                  className="absolute top-0 text-[10px] leading-none text-[var(--text-muted)] select-none"
+                  className="absolute top-0 text-[10px] leading-none text-[var(--text-muted)] select-none whitespace-nowrap"
                   style={{ left: `${m.weekIndex * pitch}px` }}
                 >
                   {m.label}
@@ -263,14 +295,24 @@ export function HabitContributionGraph({
       ? `${grid.totalCompletions.toLocaleString()} completions in the last 365 days`
       : `${grid.totalCompletions.toLocaleString()} completions in ${period}`;
 
+  const rangeSubtitle = `${formatReadableDate(grid.startDate, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })} – ${formatReadableDate(grid.endDate, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })}`;
+
   return (
     <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)]">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-muted)] px-4 py-3">
         <div>
           <h3 className="text-xs font-semibold text-[var(--text-primary)]">{heading}</h3>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-            Independent tracker for <span className="font-medium text-[var(--text-primary)]">{habit.name}</span>. Click any past or today cell to log or undo.
+          <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+            {rangeSubtitle}
           </p>
         </div>
 
@@ -290,7 +332,7 @@ export function HabitContributionGraph({
             <button
               type="button"
               onClick={handleNextYear}
-              disabled={!canGoNextYear && period === 'rolling'}
+              disabled={!canGoNextYear}
               aria-label="Next year"
               title={period === currentYear ? 'Switch to rolling 365d' : 'Next year'}
               className="border-l border-[var(--border-muted)] p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
@@ -306,7 +348,10 @@ export function HabitContributionGraph({
           >
             <button
               type="button"
-              onClick={() => setPeriod('rolling')}
+              onClick={() => {
+                setPeriod('rolling');
+                setSelectedDateKey(null);
+              }}
               className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
                 period === 'rolling'
                   ? 'font-semibold text-[#0D1117]'
@@ -320,7 +365,10 @@ export function HabitContributionGraph({
               <button
                 key={yr}
                 type="button"
-                onClick={() => setPeriod(yr)}
+                onClick={() => {
+                  setPeriod(yr);
+                  setSelectedDateKey(null);
+                }}
                 className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
                   period === yr
                     ? 'font-semibold text-[#0D1117]'
@@ -347,7 +395,7 @@ export function HabitContributionGraph({
                 {grid.monthLabels.map((m) => (
                   <span
                     key={`${m.weekIndex}-${m.label}`}
-                    className="absolute top-0 text-[11px] leading-none text-[var(--text-secondary)] select-none"
+                    className="absolute top-0 text-[11px] leading-none text-[var(--text-secondary)] select-none whitespace-nowrap"
                     style={{ left: `${m.weekIndex * pitch}px` }}
                   >
                     {m.label}
@@ -398,6 +446,7 @@ export function HabitContributionGraph({
                       }
 
                       const bg = scale[day.level];
+                      const isSelected = selectedDateKey === day.date;
 
                       return (
                         <button
@@ -430,13 +479,16 @@ export function HabitContributionGraph({
                                 ? 'completed'
                                 : 'not completed'
                           }`}
+                          aria-pressed={isSelected}
                           style={{
                             width: cellSize,
                             height: cellSize,
                             backgroundColor: bg,
-                            boxShadow: day.isToday
-                              ? `inset 0 0 0 1.5px var(--text-primary)`
-                              : 'inset 0 0 0 1px var(--cell-outline)',
+                            boxShadow: isSelected
+                              ? '0 0 0 1.5px var(--text-primary)'
+                              : day.isToday
+                                ? 'inset 0 0 0 1.5px var(--text-primary)'
+                                : 'inset 0 0 0 1px var(--cell-outline)',
                           }}
                           className={`rounded-[2px] transition-transform duration-100 ${
                             day.isFuture
@@ -453,9 +505,76 @@ export function HabitContributionGraph({
           </div>
         </div>
 
+        {/* Inline Selected Day Inspector (prevents accidental 1-click historical edits) */}
+        {selectedDay && onToggleDate && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Calendar className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              <span className="font-semibold text-[var(--text-primary)]">
+                {formatReadableDate(selectedDay.date)}
+              </span>
+              <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                ({selectedDay.date})
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                  selectedDay.completed
+                    ? 'bg-[var(--green-primary)]/20 text-[var(--green-bright)]'
+                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {selectedDay.completed ? 'Completed' : 'Not completed'}
+              </span>
+              {selectedDay.date < habitCreatedDate && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--warning)]">
+                  <AlertCircle className="h-3 w-3" />
+                  Before habit created ({habitCreatedDate})
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onToggleDate(selectedDay.date)}
+                style={
+                  !selectedDay.completed
+                    ? { backgroundColor: habit.color, color: '#0D1117' }
+                    : undefined
+                }
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  selectedDay.completed
+                    ? 'border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--danger)]/60 hover:text-[var(--danger)]'
+                    : 'hover:opacity-90'
+                }`}
+              >
+                {selectedDay.completed ? (
+                  <>
+                    <RotateCcw className="h-3 w-3" />
+                    Undo completion
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-3 w-3" />
+                    Log completion
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDateKey(null)}
+                aria-label="Close selected day bar"
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Legend */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
-          <span>Future dates are locked to preserve verified history.</span>
+          <span>Click any past or today cell to inspect and log or undo. Future dates are locked.</span>
           <div className="flex items-center gap-1.5">
             <span>Less</span>
             {scale.map((hex, i) => (

@@ -15,7 +15,7 @@ import {
   HABIT_ICONS,
   STATE_SCHEMA_VERSION,
 } from '../domain/constants';
-import { isValidDateKey } from './dates';
+import { isFutureDate, isValidDateKey, toLocalDateKey } from './dates';
 
 const VALID_HABIT_ICON_IDS = new Set<string>(HABIT_ICONS.map((i) => i.id));
 
@@ -264,4 +264,59 @@ export function parseAndValidateImport(rawJson: string): {
       unlockedAchievements,
     },
   };
+}
+
+export type CompletionAnomalyReason = 'before_habit_created' | 'future_date' | 'orphaned_habit';
+
+export interface AuditedCompletionAnomaly {
+  record: CompletionRecord;
+  habitName: string;
+  habitCreatedDate: string | null;
+  reason: CompletionAnomalyReason;
+}
+
+/**
+ * Non-destructive audit of stored completion records.
+ * Never deletes or modifies data; reports records whose date predates their habit's
+ * creation date, falls in the future, or references a non-existent habit.
+ */
+export function auditCompletionIntegrity(
+  habits: Habit[],
+  completions: CompletionRecord[],
+  todayKey: string,
+): AuditedCompletionAnomaly[] {
+  const habitMap = new Map(habits.map((h) => [h.id, h]));
+  const anomalies: AuditedCompletionAnomaly[] = [];
+
+  for (const record of completions) {
+    const habit = habitMap.get(record.habitId);
+    if (!habit) {
+      anomalies.push({
+        record,
+        habitName: 'Unknown habit',
+        habitCreatedDate: null,
+        reason: 'orphaned_habit',
+      });
+      continue;
+    }
+
+    const createdDate = toLocalDateKey(habit.createdAt);
+    if (isFutureDate(record.date, todayKey)) {
+      anomalies.push({
+        record,
+        habitName: habit.name,
+        habitCreatedDate: createdDate,
+        reason: 'future_date',
+      });
+    } else if (record.date < createdDate) {
+      anomalies.push({
+        record,
+        habitName: habit.name,
+        habitCreatedDate: createdDate,
+        reason: 'before_habit_created',
+      });
+    }
+  }
+
+  return anomalies.sort((a, b) => b.record.date.localeCompare(a.record.date));
 }

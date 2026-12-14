@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Download,
   Palette,
+  ShieldCheck,
   Sliders,
   Trash2,
   Upload,
@@ -11,7 +13,8 @@ import {
 import type { GraphPaletteId, ThemeMode } from '../domain/types';
 import { GRAPH_PALETTES } from '../domain/constants';
 import { useApp } from '../context/AppContext';
-import { validateUsername } from '../utils/validation';
+import { auditCompletionIntegrity, validateUsername } from '../utils/validation';
+import { formatReadableDate } from '../utils/dates';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const THEMES: Array<{ id: ThemeMode; label: string; description: string; previewBg: string }> = [
@@ -43,9 +46,15 @@ export function SettingsPage() {
     updatePreferences,
     exportDataJson,
     importDataJson,
+    removeCompletionById,
     resetAllData,
     pushToast,
   } = useApp();
+
+  const anomalies = useMemo(
+    () => auditCompletionIntegrity(state.habits, state.completions, todayKey),
+    [state.habits, state.completions, todayKey],
+  );
 
   const [username, setUsername] = useState(state.profile.username);
   const [displayName, setDisplayName] = useState(state.profile.displayName);
@@ -381,6 +390,77 @@ export function SettingsPage() {
               />
             </button>
           </div>
+        </div>
+      </section>
+
+      {/* Data Integrity Inspector (non-destructive audit) */}
+      <section className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            {anomalies.length === 0 ? (
+              <ShieldCheck className="h-4 w-4 text-[var(--green-bright)]" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 text-[var(--warning)]" />
+            )}
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Data integrity audit
+              </h2>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Inspects stored completions without deleting anything automatically.
+              </p>
+            </div>
+          </div>
+          <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+            {state.completions.length} stored
+          </span>
+        </div>
+
+        <div className="p-5">
+          {anomalies.length === 0 ? (
+            <p className="text-xs text-[var(--text-secondary)]">
+              All stored completion records match valid active habits and fall between each habit&apos;s creation date and today (<span className="font-mono">{todayKey}</span>).
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-[var(--text-secondary)]">
+                Found <strong className="font-mono text-[var(--warning)]">{anomalies.length}</strong>{' '}
+                {anomalies.length === 1 ? 'record' : 'records'} dated before habit creation or in the future. Review and remove any unintended entries manually:
+              </p>
+              <div className="divide-y divide-[var(--border-muted)] rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)]">
+                {anomalies.map((item) => (
+                  <div
+                    key={item.record.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-[var(--text-primary)]">
+                        {item.habitName}{' '}
+                        <span className="font-mono text-[11px] text-[var(--warning)]">
+                          · {formatReadableDate(item.record.date)} ({item.record.date})
+                        </span>
+                      </p>
+                      <p className="font-mono text-[10px] text-[var(--text-secondary)]">
+                        {item.reason === 'before_habit_created'
+                          ? `Predates habit creation (${item.habitCreatedDate})`
+                          : item.reason === 'future_date'
+                            ? `Future date (today is ${todayKey})`
+                            : 'Orphaned habit ID'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeCompletionById(item.record.id)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)]"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

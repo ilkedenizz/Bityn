@@ -22,7 +22,7 @@ import {
   DEFAULT_HABIT_ICON,
 } from '../domain/constants';
 import { defaultStorage } from '../storage/indexedDbStorage';
-import { getLocalDateKey, isFutureDate } from '../utils/dates';
+import { getLocalDateKey, isFutureDate, isValidDateKey } from '../utils/dates';
 import { evaluateAchievements } from '../utils/achievements';
 import { parseAndValidateImport, type HabitFormInput } from '../utils/validation';
 
@@ -55,6 +55,7 @@ interface AppContextValue {
     completed: boolean;
     error?: string;
   };
+  removeCompletionById: (completionId: string) => void;
   isHabitCompletedOnDate: (habitId: string, dateKey: string) => boolean;
 
   // Profile & preferences
@@ -94,6 +95,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
 
   const toastTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const skipNextSaveRef = useRef(true);
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimers.current.get(id);
@@ -149,9 +151,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute('data-theme', state.preferences.theme);
   }, [state.preferences.theme]);
 
-  // Persist state changes after hydration
+  // Persist state changes only after hydration and only on actual state mutations
   useEffect(() => {
     if (!isHydrated) return;
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
+    }
     void defaultStorage.save(state);
   }, [state, isHydrated]);
 
@@ -272,6 +278,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleCompletion = useCallback(
     (habitId: string, dateKey: string) => {
+      if (!isValidDateKey(dateKey)) {
+        pushToast({
+          title: 'Invalid date',
+          description: 'Could not log completion for an invalid calendar date.',
+          variant: 'error',
+        });
+        return { changed: false, completed: false, error: 'Invalid date key' };
+      }
+
       if (isFutureDate(dateKey, todayKey)) {
         pushToast({
           title: 'Future dates cannot be logged',
@@ -317,6 +332,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [completionLookup, pushToast, state.habits, todayKey],
+  );
+
+  const removeCompletionById = useCallback(
+    (completionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        completions: prev.completions.filter((c) => c.id !== completionId),
+      }));
+      pushToast({
+        title: 'Completion record removed',
+        variant: 'info',
+      });
+    },
+    [pushToast],
   );
 
   const updateProfile = useCallback(
@@ -401,6 +430,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateHabit,
       deleteHabit,
       toggleCompletion,
+      removeCompletionById,
       isHabitCompletedOnDate,
       updateProfile,
       updatePreferences,
@@ -427,6 +457,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateHabit,
       deleteHabit,
       toggleCompletion,
+      removeCompletionById,
       isHabitCompletedOnDate,
       updateProfile,
       updatePreferences,

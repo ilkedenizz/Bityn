@@ -546,7 +546,7 @@ export function calculateHabitStats(
   const last7 = calculateWindowCompletionRate([habit], completions, 7, todayKey);
   const last30 = calculateWindowCompletionRate([habit], completions, 30, todayKey);
 
-  const createdKey = getLocalDateKey(new Date(habit.createdAt));
+  const createdKey = toLocalDateKey(habit.createdAt);
   const daysSinceCreated = Math.max(1, diffDays(createdKey, todayKey) + 1);
   const overall = calculateWindowCompletionRate(
     [habit],

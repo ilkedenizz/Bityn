@@ -83,6 +83,16 @@ export function ContributionGraph({
       ? `${grid.totalContributions.toLocaleString()} completions in the last 365 days`
       : `${grid.totalContributions.toLocaleString()} completions in ${period}`;
 
+  const rangeSubtitle = `${formatReadableDate(grid.startDate, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })} – ${formatReadableDate(grid.endDate, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })}`;
+
   return (
     <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
       {/* Header bar */}
@@ -94,7 +104,8 @@ export function ContributionGraph({
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             {title ? `${periodHeading} · ` : ''}
             <span className="font-mono tabular-nums">{grid.activeDays}</span> active{' '}
-            {grid.activeDays === 1 ? 'day' : 'days'}
+            {grid.activeDays === 1 ? 'day' : 'days'} ·{' '}
+            <span className="font-mono">{rangeSubtitle}</span>
           </p>
         </div>
 
@@ -146,7 +157,7 @@ export function ContributionGraph({
                 {grid.monthLabels.map((m) => (
                   <span
                     key={`${m.weekIndex}-${m.label}`}
-                    className="absolute top-0 text-[11px] leading-none text-[var(--text-secondary)] select-none"
+                    className="absolute top-0 text-[11px] leading-none text-[var(--text-secondary)] select-none whitespace-nowrap"
                     style={{ left: `${m.weekIndex * 14}px` }}
                   >
                     {m.label}
