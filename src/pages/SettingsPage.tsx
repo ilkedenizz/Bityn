@@ -1,20 +1,28 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   Check,
   Download,
+  Info,
   Palette,
   ShieldCheck,
   Sliders,
   Trash2,
   Upload,
   User,
+  Volume2,
 } from 'lucide-react';
 import type { GraphPaletteId, ThemeMode } from '../domain/types';
 import { GRAPH_PALETTES } from '../domain/constants';
 import { useApp } from '../context/AppContext';
 import { auditCompletionIntegrity, validateUsername } from '../utils/validation';
 import { formatReadableDate } from '../utils/dates';
+import {
+  describeReminderDays,
+  getNotificationPreferences,
+  isNotificationSoundSupported,
+} from '../utils/reminders';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const THEMES: Array<{ id: ThemeMode; label: string; description: string; previewBg: string }> = [
@@ -44,12 +52,27 @@ export function SettingsPage() {
     todayKey,
     updateProfile,
     updatePreferences,
+    updateNotificationPreferences,
+    updateHabitReminder,
+    browserNotificationStatus,
+    requestNotificationPermission,
     exportDataJson,
     importDataJson,
     removeCompletionById,
     resetAllData,
     pushToast,
   } = useApp();
+
+  const notifPrefs = useMemo(
+    () => getNotificationPreferences(state.preferences.notifications),
+    [state.preferences.notifications],
+  );
+  const soundSupported = useMemo(() => isNotificationSoundSupported(), []);
+  const activeHabits = useMemo(
+    () => state.habits.filter((h) => !h.archived),
+    [state.habits],
+  );
+  const [requestingPerm, setRequestingPerm] = useState(false);
 
   const anomalies = useMemo(
     () => auditCompletionIntegrity(state.habits, state.completions, todayKey),
@@ -389,6 +412,300 @@ export function SettingsPage() {
                 }`}
               />
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Reminders & Notifications */}
+      <section className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-[var(--text-secondary)]" />
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Reminders &amp; Notifications
+            </h2>
+          </div>
+
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+              browserNotificationStatus === 'granted'
+                ? 'border-[var(--green-active)]/60 bg-[var(--green-primary)]/15 text-[var(--green-bright)]'
+                : browserNotificationStatus === 'denied'
+                  ? 'border-[var(--danger)]/50 bg-[var(--danger-bg)] text-[var(--danger)]'
+                  : 'border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+            }`}
+          >
+            Browser permission:{' '}
+            {browserNotificationStatus === 'granted'
+              ? 'Granted'
+              : browserNotificationStatus === 'denied'
+                ? 'Denied'
+                : browserNotificationStatus === 'unsupported'
+                  ? 'Unsupported'
+                  : 'Not requested'}
+          </span>
+        </div>
+
+        <div className="divide-y divide-[var(--border-muted)] px-5">
+          {/* Honest browser limitation banner */}
+          <div className="py-4">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-secondary)]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              <div className="space-y-1 leading-relaxed">
+                <p>
+                  Reminders run locally using your device&apos;s clock while a BITYN tab is open, and are automatically skipped if you already completed the habit that day.
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Browsers cannot guarantee scheduled delivery when all tabs are closed without a backend Web Push server and Service Worker.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Global reminders master switch */}
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div>
+              <p className="text-xs font-medium text-[var(--text-primary)]">
+                Enable habit reminders
+              </p>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Master switch for in-app Notification Center and browser reminders (off by default).
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={notifPrefs.enabled}
+              aria-label="Enable habit reminders"
+              onClick={() =>
+                updateNotificationPreferences({ enabled: !notifPrefs.enabled })
+              }
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                notifPrefs.enabled
+                  ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
+                  : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                  notifPrefs.enabled ? 'translate-x-4' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Browser notifications permission + toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-[var(--text-primary)]">
+                Browser desktop notifications
+              </p>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                {browserNotificationStatus === 'unsupported'
+                  ? 'This browser does not support the Web Notifications API. In-app Notification Center remains active.'
+                  : browserNotificationStatus === 'denied'
+                    ? 'Notifications are blocked in your browser site settings. Re-enable them in browser settings to receive desktop alerts; in-app notifications still work.'
+                    : browserNotificationStatus === 'granted'
+                      ? 'Send native OS/browser alerts for due reminders while BITYN is open.'
+                      : 'Permission is only requested when you explicitly click Enable below.'}
+              </p>
+            </div>
+
+            {browserNotificationStatus === 'default' ? (
+              <button
+                type="button"
+                disabled={requestingPerm}
+                onClick={async () => {
+                  setRequestingPerm(true);
+                  try {
+                    await requestNotificationPermission();
+                  } finally {
+                    setRequestingPerm(false);
+                  }
+                }}
+                className="shrink-0 rounded-md bg-[var(--green-primary)] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)] disabled:opacity-60"
+              >
+                {requestingPerm ? 'Requesting...' : 'Enable browser alerts'}
+              </button>
+            ) : browserNotificationStatus === 'granted' ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={notifPrefs.browserNotificationsEnabled}
+                aria-label="Toggle browser desktop notifications"
+                onClick={() =>
+                  updateNotificationPreferences({
+                    browserNotificationsEnabled: !notifPrefs.browserNotificationsEnabled,
+                  })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                  notifPrefs.browserNotificationsEnabled
+                    ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                    notifPrefs.browserNotificationsEnabled
+                      ? 'translate-x-4'
+                      : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            ) : (
+              <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+                In-app fallback
+              </span>
+            )}
+          </div>
+
+          {/* Default daily reminder time */}
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div>
+              <label
+                htmlFor="settings-default-reminder-time"
+                className="block text-xs font-medium text-[var(--text-primary)]"
+              >
+                Default daily reminder time
+              </label>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Pre-filled local time when enabling a reminder on a habit.
+              </p>
+            </div>
+            <input
+              id="settings-default-reminder-time"
+              type="time"
+              value={notifPrefs.defaultReminderTime}
+              onChange={(e) => {
+                if (e.target.value) {
+                  updateNotificationPreferences({ defaultReminderTime: e.target.value });
+                }
+              }}
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--green-bright)] focus:outline-none"
+            />
+          </div>
+
+          {/* Notification sound (shown only when Web Audio API is technically supported) */}
+          {soundSupported && (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div className="flex items-start gap-2">
+                <Volume2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                <div>
+                  <p className="text-xs font-medium text-[var(--text-primary)]">
+                    Notification chime
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    Play a subtle Web Audio tone when a reminder fires in an active tab.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={notifPrefs.soundEnabled}
+                aria-label="Toggle notification chime"
+                onClick={() =>
+                  updateNotificationPreferences({ soundEnabled: !notifPrefs.soundEnabled })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                  notifPrefs.soundEnabled
+                    ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                    notifPrefs.soundEnabled ? 'translate-x-4' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
+          {/* Per-habit reminder controls */}
+          <div className="py-4">
+            <p className="text-xs font-medium text-[var(--text-primary)]">
+              Per-habit reminders
+            </p>
+            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Toggle and adjust local reminder times individually per habit.
+            </p>
+
+            {activeHabits.length === 0 ? (
+              <p className="mt-3 rounded-md border border-dashed border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-4 text-center text-xs text-[var(--text-secondary)]">
+                Create a habit first to configure per-habit reminder schedules.
+              </p>
+            ) : (
+              <div className="mt-3 divide-y divide-[var(--border-muted)] rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)]">
+                {activeHabits.map((habit) => {
+                  const enabled = Boolean(habit.reminder?.enabled);
+                  const time = habit.reminder?.time ?? notifPrefs.defaultReminderTime;
+                  return (
+                    <div
+                      key={habit.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: habit.color }}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            {habit.name}
+                          </p>
+                          <p className="font-mono text-[10px] text-[var(--text-secondary)]">
+                            {enabled ? `${time} · ${describeReminderDays(habit)}` : 'Reminder off'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="time"
+                          aria-label={`Reminder time for ${habit.name}`}
+                          value={time}
+                          disabled={!enabled}
+                          onChange={(e) => {
+                            if (!e.target.value) return;
+                            updateHabitReminder(habit.id, {
+                              ...habit.reminder,
+                              enabled,
+                              time: e.target.value,
+                            });
+                          }}
+                          className="rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-[11px] text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
+                        />
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={`Toggle reminder for ${habit.name}`}
+                          onClick={() =>
+                            updateHabitReminder(habit.id, {
+                              ...habit.reminder,
+                              enabled: !enabled,
+                              time,
+                            })
+                          }
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                            enabled
+                              ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
+                              : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                              enabled ? 'translate-x-4' : 'translate-x-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </section>

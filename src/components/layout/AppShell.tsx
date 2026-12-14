@@ -3,6 +3,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  Bell,
   CheckSquare,
   Flame,
   LayoutDashboard,
@@ -16,6 +17,7 @@ import type { NavSection } from '../../domain/types';
 import { useApp } from '../../context/AppContext';
 import { calculateOverallStreak } from '../../utils/streaks';
 import { BrandMark } from './BrandMark';
+import { NotificationCenter } from '../notifications/NotificationCenter';
 
 interface NavItem {
   id: NavSection;
@@ -48,9 +50,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     activeSection,
     setActiveSection,
     achievements,
+    unreadNotificationCount,
     openQuickAddModal,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -87,21 +91,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Persistent Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] lg:flex">
         {/* Brand header */}
-        <div className="flex items-center gap-2.5 border-b border-[var(--border-muted)] px-4 py-4">
-          <BrandMark size={30} />
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono text-sm font-bold tracking-wider text-[var(--text-primary)]">
-                BITYN
-              </span>
-              <span className="rounded border border-[var(--border-default)] bg-[var(--bg-canvas)] px-1 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
-                v1.0
-              </span>
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-muted)] px-4 py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark size={30} />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-sm font-bold tracking-wider text-[var(--text-primary)]">
+                  BITYN
+                </span>
+                <span className="rounded border border-[var(--border-default)] bg-[var(--bg-canvas)] px-1 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
+                  v1.0
+                </span>
+              </div>
+              <p className="truncate text-[10px] text-[var(--text-secondary)]">
+                Build. Improve. Track. Your Next.
+              </p>
             </div>
-            <p className="truncate text-[10px] text-[var(--text-secondary)]">
-              Build. Improve. Track. Your Next.
-            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label={
+              unreadNotificationCount > 0
+                ? `Notifications (${unreadNotificationCount} unread)`
+                : 'Notifications'
+            }
+            title="Notification Center"
+            className="relative shrink-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--green-bright)] px-1 font-mono text-[9px] font-bold text-[#0D1117]">
+                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Quick add button */}
@@ -214,6 +238,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label={
+              unreadNotificationCount > 0
+                ? `Notifications (${unreadNotificationCount} unread)`
+                : 'Notifications'
+            }
+            className="relative rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-1.5 text-[var(--text-primary)]"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--green-bright)] px-1 font-mono text-[9px] font-bold text-[#0D1117]">
+                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+              </span>
+            )}
+          </button>
           <div className="flex items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-xs tabular-nums">
             <Flame className="h-3.5 w-3.5 text-[var(--green-bright)]" />
             <span>{streak.current}d</span>
@@ -318,6 +359,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+      <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
     </div>
   );
 }

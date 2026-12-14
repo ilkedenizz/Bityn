@@ -11,6 +11,14 @@ export interface HabitSchedule {
   weeklyTarget?: number;
 }
 
+export interface HabitReminder {
+  enabled: boolean;
+  /** Local wall-clock time in 24h HH:MM format (e.g. "09:00") */
+  time: string;
+  /** Optional specific weekdays (0=Sun..6=Sat). When omitted/empty, follows habit schedule. */
+  days?: WeekdayIndex[];
+}
+
 export interface Habit {
   id: string;
   name: string;
@@ -19,6 +27,8 @@ export interface Habit {
   /** Optional Lucide icon key (backward-compatible with existing stored habits) */
   icon?: string;
   schedule: HabitSchedule;
+  /** Optional per-habit reminder configuration (defaults to disabled) */
+  reminder?: HabitReminder;
   createdAt: string; // ISO timestamp
   updatedAt: string; // ISO timestamp
   archived?: boolean;
@@ -43,11 +53,38 @@ export interface UserProfile {
   joinedAt: string; // ISO timestamp
 }
 
+export interface NotificationPreferences {
+  /** Master switch for habit reminders (default false) */
+  enabled: boolean;
+  /** Whether to also dispatch native browser notifications when permission is granted */
+  browserNotificationsEnabled: boolean;
+  /** Default daily reminder time (HH:MM) suggested for new habit reminders */
+  defaultReminderTime: string;
+  /** Optional Web Audio chime when supported by the browser */
+  soundEnabled: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  habitId: string;
+  habitName: string;
+  habitColor: string;
+  /** Local calendar date YYYY-MM-DD this reminder belongs to */
+  date: string;
+  /** Scheduled HH:MM reminder time */
+  scheduledTime: string;
+  title: string;
+  message: string;
+  createdAt: string; // ISO timestamp
+  read: boolean;
+}
+
 export interface UserPreferences {
   theme: ThemeMode;
   graphPalette: GraphPaletteId;
   weekStartsOn: 0 | 1; // 0 = Sunday, 1 = Monday
   compactMode: boolean;
+  notifications?: NotificationPreferences;
 }
 
 export interface UnlockedAchievement {
@@ -62,6 +99,10 @@ export interface BitynState {
   habits: Habit[];
   completions: CompletionRecord[];
   unlockedAchievements: Record<string, UnlockedAchievement>;
+  /** Optional in-app notification history (backward-compatible) */
+  notifications?: AppNotification[];
+  /** Tracks delivered reminder keys (`habitId::YYYY-MM-DD::HH:MM`) to prevent duplicates */
+  deliveredReminders?: Record<string, string>;
 }
 
 export type AchievementCategory = 'streak' | 'volume' | 'consistency' | 'milestone';

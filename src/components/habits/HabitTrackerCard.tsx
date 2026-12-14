@@ -1,4 +1,5 @@
 import {
+  Bell,
   Check,
   ChevronRight,
   Flame,
@@ -99,6 +100,15 @@ export function HabitTrackerCard({
               </h3>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                 <span className="font-mono">{describeSchedule(habit)}</span>
+                {habit.reminder?.enabled && (
+                  <span
+                    className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+                    title={`Reminder at ${habit.reminder.time}`}
+                  >
+                    <Bell className="h-2.5 w-2.5" />
+                    {habit.reminder.time}
+                  </span>
+                )}
                 {habit.schedule.type === 'weekly' && (
                   <span className="font-mono tabular-nums text-[var(--text-muted)]">
                     · {stats.thisWeekCount}/{stats.thisWeekTarget} wk

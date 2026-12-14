@@ -2,6 +2,7 @@ import type {
   AchievementDefinition,
   BitynState,
   GraphPaletteId,
+  NotificationPreferences,
   WeekdayIndex,
 } from './types';
 
@@ -225,6 +226,13 @@ export const ACHIEVEMENT_DEFINITIONS: AchievementDefinition[] = [
   },
 ];
 
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  enabled: false,
+  browserNotificationsEnabled: false,
+  defaultReminderTime: '09:00',
+  soundEnabled: false,
+};
+
 export function createDefaultState(nowIso: string = new Date().toISOString()): BitynState {
   return {
     version: STATE_SCHEMA_VERSION,
@@ -239,9 +247,12 @@ export function createDefaultState(nowIso: string = new Date().toISOString()): B
       graphPalette: 'github',
       weekStartsOn: 1,
       compactMode: false,
+      notifications: { ...DEFAULT_NOTIFICATION_PREFERENCES },
     },
     habits: [],
     completions: [],
     unlockedAchievements: {},
+    notifications: [],
+    deliveredReminders: {},
   };
 }

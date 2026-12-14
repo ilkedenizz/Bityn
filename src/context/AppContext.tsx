@@ -8,11 +8,14 @@ import React, {
   useState,
 } from 'react';
 import type {
+  AppNotification,
   BitynState,
   CompletionRecord,
   EvaluatedAchievement,
   Habit,
+  HabitReminder,
   NavSection,
+  NotificationPreferences,
   UserPreferences,
   UserProfile,
 } from '../domain/types';
@@ -20,11 +23,22 @@ import {
   ACHIEVEMENT_DEFINITIONS,
   createDefaultState,
   DEFAULT_HABIT_ICON,
+  DEFAULT_NOTIFICATION_PREFERENCES,
 } from '../domain/constants';
 import { defaultStorage } from '../storage/indexedDbStorage';
 import { getLocalDateKey, isFutureDate, isValidDateKey } from '../utils/dates';
 import { evaluateAchievements } from '../utils/achievements';
 import { parseAndValidateImport, type HabitFormInput } from '../utils/validation';
+import {
+  dispatchBrowserNotification,
+  evaluateDueReminders,
+  getBrowserNotificationPermission,
+  getNotificationPreferences,
+  isNotificationSoundSupported,
+  playNotificationChime,
+  requestBrowserNotificationPermission,
+  type BrowserNotificationStatus,
+} from '../utils/reminders';
 
 export interface ToastItem {
   id: string;
@@ -61,6 +75,19 @@ interface AppContextValue {
   // Profile & preferences
   updateProfile: (patch: Partial<UserProfile>) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
+  updateNotificationPreferences: (patch: Partial<NotificationPreferences>) => void;
+  updateHabitReminder: (habitId: string, reminder: HabitReminder) => void;
+
+  // Notifications & Reminder center
+  notifications: AppNotification[];
+  unreadNotificationCount: number;
+  browserNotificationStatus: BrowserNotificationStatus;
+  requestNotificationPermission: () => Promise<BrowserNotificationStatus>;
+  markNotificationRead: (notificationId: string) => void;
+  toggleNotificationRead: (notificationId: string) => void;
+  markAllNotificationsRead: () => void;
+  removeNotification: (notificationId: string) => void;
+  clearAllNotifications: () => void;
 
   // Backup / restore
   exportDataJson: () => string;
@@ -93,9 +120,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isQuickAddOpen, setQuickAddOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
+  const [browserNotificationStatus, setBrowserNotificationStatus] =
+    useState<BrowserNotificationStatus>(() => getBrowserNotificationPermission());
 
   const toastTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const skipNextSaveRef = useRef(true);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimers.current.get(id);
@@ -212,6 +243,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         color: input.color,
         icon: input.icon ?? DEFAULT_HABIT_ICON,
         schedule: input.schedule,
+        ...(input.reminder ? { reminder: input.reminder } : {}),
         createdAt: nowIso,
         updatedAt: nowIso,
         archived: false,
@@ -243,6 +275,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 color: input.color,
                 icon: input.icon ?? h.icon ?? DEFAULT_HABIT_ICON,
                 schedule: input.schedule,
+                reminder: input.reminder ?? h.reminder,
                 updatedAt: nowIso,
               }
             : h,
@@ -263,6 +296,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         habits: prev.habits.filter((h) => h.id !== habitId),
         completions: prev.completions.filter((c) => c.habitId !== habitId),
+        notifications: (prev.notifications ?? []).filter((n) => n.habitId !== habitId),
       }));
       setSelectedHabitId((prev) => (prev === habitId ? null : prev));
       if (target) {
@@ -346,6 +380,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return {
             ...prev,
             completions: [record, ...prev.completions],
+            notifications: (prev.notifications ?? []).map((n) =>
+              n.habitId === habitId && n.date === dateKey ? { ...n, read: true } : n,
+            ),
           };
         });
         pushToast({
@@ -400,6 +437,172 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const updateNotificationPreferences = useCallback(
+    (patch: Partial<NotificationPreferences>) => {
+      setState((prev) => ({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          notifications: {
+            ...DEFAULT_NOTIFICATION_PREFERENCES,
+            ...prev.preferences.notifications,
+            ...patch,
+          },
+        },
+      }));
+    },
+    [],
+  );
+
+  const updateHabitReminder = useCallback(
+    (habitId: string, reminder: HabitReminder) => {
+      const nowIso = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) =>
+          h.id === habitId
+            ? {
+                ...h,
+                reminder,
+                updatedAt: nowIso,
+              }
+            : h,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const requestNotificationPermission = useCallback(async () => {
+    const status = await requestBrowserNotificationPermission();
+    setBrowserNotificationStatus(status);
+    if (status === 'granted') {
+      updateNotificationPreferences({
+        enabled: true,
+        browserNotificationsEnabled: true,
+      });
+      pushToast({
+        title: 'Browser notifications enabled',
+        description: 'Reminders will notify you while a BITYN tab is open.',
+        variant: 'success',
+      });
+    } else if (status === 'denied') {
+      updateNotificationPreferences({ browserNotificationsEnabled: false });
+      pushToast({
+        title: 'Browser notifications blocked',
+        description: 'In-app Notification Center will still show your reminders.',
+        variant: 'warning',
+      });
+    } else if (status === 'unsupported') {
+      updateNotificationPreferences({ browserNotificationsEnabled: false });
+      pushToast({
+        title: 'Browser notifications unavailable',
+        description: 'Your browser does not support Web Notifications; using in-app center.',
+        variant: 'info',
+      });
+    }
+    return status;
+  }, [pushToast, updateNotificationPreferences]);
+
+  const markNotificationRead = useCallback((notificationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).map((n) =>
+        n.id === notificationId ? { ...n, read: true } : n,
+      ),
+    }));
+  }, []);
+
+  const toggleNotificationRead = useCallback((notificationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).map((n) =>
+        n.id === notificationId ? { ...n, read: !n.read } : n,
+      ),
+    }));
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).map((n) => ({ ...n, read: true })),
+    }));
+  }, []);
+
+  const removeNotification = useCallback((notificationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).filter((n) => n.id !== notificationId),
+    }));
+  }, []);
+
+  const clearAllNotifications = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notifications: [],
+    }));
+    pushToast({ title: 'Notification history cleared', variant: 'info' });
+  }, [pushToast]);
+
+  // Periodically evaluate due habit reminders while tab is open (local wall-clock time)
+  useEffect(() => {
+    if (!isHydrated) return;
+
+    const checkDueReminders = () => {
+      const current = stateRef.current;
+      const now = new Date();
+      const localToday = getLocalDateKey(now);
+      const { dueNotifications, newDeliveredKeys } = evaluateDueReminders(
+        current,
+        now,
+        localToday,
+      );
+
+      if (dueNotifications.length === 0) return;
+
+      setState((prev) => ({
+        ...prev,
+        notifications: [...dueNotifications, ...(prev.notifications ?? [])].slice(0, 100),
+        deliveredReminders: {
+          ...(prev.deliveredReminders ?? {}),
+          ...newDeliveredKeys,
+        },
+      }));
+
+      const notifPrefs = getNotificationPreferences(current.preferences.notifications);
+      const permission = getBrowserNotificationPermission();
+      setBrowserNotificationStatus(permission);
+
+      if (notifPrefs.soundEnabled && isNotificationSoundSupported()) {
+        playNotificationChime();
+      }
+
+      for (const item of dueNotifications) {
+        if (notifPrefs.browserNotificationsEnabled && permission === 'granted') {
+          dispatchBrowserNotification(item, (habitId) => {
+            setSelectedHabitId(habitId);
+            markNotificationRead(item.id);
+          });
+        }
+
+        pushToast({
+          title: item.title,
+          description: item.message,
+          variant: 'info',
+          actionLabel: 'Open habit',
+          onAction: () => {
+            setSelectedHabitId(item.habitId);
+            markNotificationRead(item.id);
+          },
+        });
+      }
+    };
+
+    checkDueReminders();
+    const timer = setInterval(checkDueReminders, 15_000);
+    return () => clearInterval(timer);
+  }, [isHydrated, markNotificationRead, pushToast]);
+
   const exportDataJson = useCallback(() => {
     return JSON.stringify(state, null, 2);
   }, [state]);
@@ -449,6 +652,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSelectedHabitId(null);
   }, []);
 
+  const notifications = useMemo(
+    () => state.notifications ?? [],
+    [state.notifications],
+  );
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       state,
@@ -468,6 +681,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isHabitCompletedOnDate,
       updateProfile,
       updatePreferences,
+      updateNotificationPreferences,
+      updateHabitReminder,
+      notifications,
+      unreadNotificationCount,
+      browserNotificationStatus,
+      requestNotificationPermission,
+      markNotificationRead,
+      toggleNotificationRead,
+      markAllNotificationsRead,
+      removeNotification,
+      clearAllNotifications,
       exportDataJson,
       importDataJson,
       resetAllData,
@@ -495,6 +719,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isHabitCompletedOnDate,
       updateProfile,
       updatePreferences,
+      updateNotificationPreferences,
+      updateHabitReminder,
+      notifications,
+      unreadNotificationCount,
+      browserNotificationStatus,
+      requestNotificationPermission,
+      markNotificationRead,
+      toggleNotificationRead,
+      markAllNotificationsRead,
+      removeNotification,
+      clearAllNotifications,
       exportDataJson,
       importDataJson,
       resetAllData,

@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import type { Habit, ScheduleType, WeekdayIndex } from '../../domain/types';
 import {
   DEFAULT_HABIT_ICON,
+  DEFAULT_NOTIFICATION_PREFERENCES,
   HABIT_COLORS,
   HABIT_ICONS,
   WEEKDAY_LABELS,
 } from '../../domain/constants';
 import { validateHabitInput, type HabitFormInput } from '../../utils/validation';
+import { useApp } from '../../context/AppContext';
+import { getNotificationPreferences } from '../../utils/reminders';
 import { HabitIcon } from './HabitIcon';
 
 interface HabitModalProps {
@@ -20,6 +23,9 @@ interface HabitModalProps {
 const ALL_WEEKDAYS: WeekdayIndex[] = [1, 2, 3, 4, 5, 6, 0];
 
 export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModalProps) {
+  const { state } = useApp();
+  const notifPrefs = getNotificationPreferences(state.preferences.notifications);
+
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [color, setColor] = useState<string>(HABIT_COLORS[0].hex);
@@ -27,6 +33,12 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
   const [scheduleType, setScheduleType] = useState<ScheduleType>('daily');
   const [weekdays, setWeekdays] = useState<WeekdayIndex[]>([1, 2, 3, 4, 5]);
   const [weeklyTarget, setWeeklyTarget] = useState<number>(4);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState(
+    DEFAULT_NOTIFICATION_PREFERENCES.defaultReminderTime,
+  );
+  const [useCustomReminderDays, setUseCustomReminderDays] = useState(false);
+  const [reminderDays, setReminderDays] = useState<WeekdayIndex[]>([1, 2, 3, 4, 5]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -39,6 +51,15 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       setScheduleType(editingHabit.schedule.type);
       setWeekdays(editingHabit.schedule.weekdays ?? [1, 2, 3, 4, 5]);
       setWeeklyTarget(editingHabit.schedule.weeklyTarget ?? 4);
+      setReminderEnabled(Boolean(editingHabit.reminder?.enabled));
+      setReminderTime(
+        editingHabit.reminder?.time ?? notifPrefs.defaultReminderTime,
+      );
+      const hasCustomDays = Boolean(
+        editingHabit.reminder?.days && editingHabit.reminder.days.length > 0,
+      );
+      setUseCustomReminderDays(hasCustomDays);
+      setReminderDays(editingHabit.reminder?.days ?? [1, 2, 3, 4, 5]);
     } else {
       setName('');
       setDescription('');
@@ -47,9 +68,13 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       setScheduleType('daily');
       setWeekdays([1, 2, 3, 4, 5]);
       setWeeklyTarget(4);
+      setReminderEnabled(false);
+      setReminderTime(notifPrefs.defaultReminderTime);
+      setUseCustomReminderDays(false);
+      setReminderDays([1, 2, 3, 4, 5]);
     }
     setErrors({});
-  }, [open, editingHabit]);
+  }, [open, editingHabit, notifPrefs.defaultReminderTime]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,6 +96,12 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
     }
   };
 
+  const toggleReminderDay = (day: WeekdayIndex) => {
+    setReminderDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day],
+    );
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const input: HabitFormInput = {
@@ -84,6 +115,13 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
           : scheduleType === 'weekdays'
             ? { type: 'weekdays', weekdays }
             : { type: 'weekly', weeklyTarget },
+      reminder: {
+        enabled: reminderEnabled,
+        time: reminderTime,
+        ...(useCustomReminderDays && reminderDays.length > 0
+          ? { days: reminderDays }
+          : {}),
+      },
     };
 
     const result = validateHabitInput(input);
@@ -354,6 +392,131 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
 
               {errors.schedule && (
                 <p role="alert" className="mt-1.5 text-[11px] text-[var(--danger)]">{errors.schedule}</p>
+              )}
+            </div>
+
+            {/* Per-habit Reminder */}
+            <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Bell className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  <div>
+                    <span className="block text-xs font-medium text-[var(--text-primary)]">
+                      Habit reminder
+                    </span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      Optional local nudge if not yet completed that day
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderEnabled}
+                  aria-label="Toggle habit reminder"
+                  onClick={() => setReminderEnabled((v) => !v)}
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                    reminderEnabled
+                      ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
+                      : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                      reminderEnabled ? 'translate-x-4' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {reminderEnabled && (
+                <div className="mt-3 space-y-3 border-t border-[var(--border-muted)] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="habit-reminder-time"
+                      className="text-xs text-[var(--text-secondary)]"
+                    >
+                      Reminder time (local)
+                    </label>
+                    <input
+                      id="habit-reminder-time"
+                      type="time"
+                      value={reminderTime}
+                      onChange={(e) => {
+                        setReminderTime(e.target.value);
+                        if (errors.reminder) setErrors((prev) => ({ ...prev, reminder: '' }));
+                      }}
+                      className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--green-bright)] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Reminder days
+                      </span>
+                      <div className="flex items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setUseCustomReminderDays(false)}
+                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                            !useCustomReminderDays
+                              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                              : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          Follow schedule
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUseCustomReminderDays(true)}
+                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                            useCustomReminderDays
+                              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                              : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          Specific days
+                        </button>
+                      </div>
+                    </div>
+
+                    {useCustomReminderDays && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {ALL_WEEKDAYS.map((day) => {
+                          const active = reminderDays.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() => toggleReminderDay(day)}
+                              aria-pressed={active}
+                              className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
+                                active
+                                  ? 'border-[var(--green-bright)] bg-[var(--green-primary)]/25 text-[var(--text-primary)]'
+                                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              {WEEKDAY_LABELS[day].short}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {!notifPrefs.enabled && (
+                    <p className="text-[11px] text-[var(--warning)]">
+                      Global reminders are currently off in Settings. Turn them on there when you want reminders to fire.
+                    </p>
+                  )}
+
+                  {errors.reminder && (
+                    <p role="alert" className="text-[11px] text-[var(--danger)]">
+                      {errors.reminder}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </div>

@@ -9,6 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  Bell,
   Check,
   CheckCircle2,
   Flame,
@@ -33,6 +34,7 @@ import {
   isHabitScheduledOnDate,
   toLocalDateKey,
 } from '../../utils/dates';
+import { describeReminderDays } from '../../utils/reminders';
 import { HabitIcon } from './HabitIcon';
 import { HabitContributionGraph } from '../graph/HabitContributionGraph';
 import { HabitModal } from './HabitModal';
@@ -181,6 +183,12 @@ export function HabitDetailView() {
                 <span className="rounded border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                   {describeSchedule(habit)}
                 </span>
+                {habit.reminder?.enabled && (
+                  <span className="inline-flex items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <Bell className="h-3 w-3" style={{ color: habit.color }} />
+                    {habit.reminder.time} · {describeReminderDays(habit)}
+                  </span>
+                )}
                 <span className="font-mono text-[10px] text-[var(--text-muted)]">
                   Since {createdDateKey}
                 </span>

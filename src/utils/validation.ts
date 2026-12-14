@@ -1,8 +1,10 @@
 import type {
+  AppNotification,
   BitynState,
   CompletionRecord,
   GraphPaletteId,
   Habit,
+  HabitReminder,
   HabitSchedule,
   ThemeMode,
   WeekdayIndex,
@@ -10,12 +12,14 @@ import type {
 import {
   createDefaultState,
   DEFAULT_HABIT_ICON,
+  DEFAULT_NOTIFICATION_PREFERENCES,
   GRAPH_PALETTES,
   HABIT_COLORS,
   HABIT_ICONS,
   STATE_SCHEMA_VERSION,
 } from '../domain/constants';
 import { isFutureDate, isValidDateKey, toLocalDateKey } from './dates';
+import { isValidReminderTime } from './reminders';
 
 const VALID_HABIT_ICON_IDS = new Set<string>(HABIT_ICONS.map((i) => i.id));
 
@@ -25,6 +29,7 @@ export interface HabitFormInput {
   color: string;
   icon?: string;
   schedule: HabitSchedule;
+  reminder?: HabitReminder;
 }
 
 export interface ValidationResult {
@@ -59,6 +64,12 @@ export function validateHabitInput(input: HabitFormInput): ValidationResult {
     const target = input.schedule.weeklyTarget ?? 0;
     if (!Number.isInteger(target) || target < 1 || target > 7) {
       errors.schedule = 'Weekly goal must be between 1 and 7 days.';
+    }
+  }
+
+  if (input.reminder?.enabled) {
+    if (!isValidReminderTime(input.reminder.time)) {
+      errors.reminder = 'Choose a valid reminder time (HH:MM).';
     }
   }
 
@@ -154,6 +165,30 @@ export function parseAndValidateImport(rawJson: string): {
         ? h.icon
         : DEFAULT_HABIT_ICON;
 
+    let reminder: HabitReminder | undefined;
+    if (h.reminder && typeof h.reminder === 'object') {
+      const r = h.reminder as Record<string, unknown>;
+      const time =
+        typeof r.time === 'string' && isValidReminderTime(r.time)
+          ? r.time
+          : DEFAULT_NOTIFICATION_PREFERENCES.defaultReminderTime;
+      const days = Array.isArray(r.days)
+        ? Array.from(
+            new Set(
+              r.days.filter(
+                (d): d is WeekdayIndex =>
+                  typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6,
+              ),
+            ),
+          )
+        : undefined;
+      reminder = {
+        enabled: Boolean(r.enabled),
+        time,
+        ...(days && days.length > 0 ? { days } : {}),
+      };
+    }
+
     habitIds.add(h.id);
     habits.push({
       id: h.id,
@@ -162,6 +197,7 @@ export function parseAndValidateImport(rawJson: string): {
       color,
       icon,
       schedule,
+      ...(reminder ? { reminder } : {}),
       createdAt:
         typeof h.createdAt === 'string' && !Number.isNaN(Date.parse(h.createdAt))
           ? h.createdAt
@@ -223,6 +259,7 @@ export function parseAndValidateImport(rawJson: string): {
 
   // Preferences
   const rawPrefs = (obj.preferences ?? {}) as Record<string, unknown>;
+  const rawNotifPrefs = (rawPrefs.notifications ?? {}) as Record<string, unknown>;
   const preferences = {
     theme: VALID_THEMES.includes(rawPrefs.theme as ThemeMode)
       ? (rawPrefs.theme as ThemeMode)
@@ -232,6 +269,16 @@ export function parseAndValidateImport(rawJson: string): {
       : defaults.preferences.graphPalette,
     weekStartsOn: (rawPrefs.weekStartsOn === 0 ? 0 : 1) as 0 | 1,
     compactMode: Boolean(rawPrefs.compactMode),
+    notifications: {
+      enabled: Boolean(rawNotifPrefs.enabled),
+      browserNotificationsEnabled: Boolean(rawNotifPrefs.browserNotificationsEnabled),
+      defaultReminderTime:
+        typeof rawNotifPrefs.defaultReminderTime === 'string' &&
+        isValidReminderTime(rawNotifPrefs.defaultReminderTime)
+          ? rawNotifPrefs.defaultReminderTime
+          : DEFAULT_NOTIFICATION_PREFERENCES.defaultReminderTime,
+      soundEnabled: Boolean(rawNotifPrefs.soundEnabled),
+    },
   };
 
   // Achievements
@@ -253,6 +300,53 @@ export function parseAndValidateImport(rawJson: string): {
     }
   }
 
+  // Notifications history (optional, backward-compatible)
+  const notifications: AppNotification[] = [];
+  if (Array.isArray(obj.notifications)) {
+    const seenNotifIds = new Set<string>();
+    for (const item of obj.notifications) {
+      if (!item || typeof item !== 'object') continue;
+      const n = item as Record<string, unknown>;
+      if (typeof n.id !== 'string' || !n.id || seenNotifIds.has(n.id)) continue;
+      if (typeof n.habitId !== 'string' || !habitIds.has(n.habitId)) continue;
+      if (typeof n.date !== 'string' || !isValidDateKey(n.date)) continue;
+      seenNotifIds.add(n.id);
+      notifications.push({
+        id: n.id,
+        habitId: n.habitId,
+        habitName: typeof n.habitName === 'string' ? n.habitName : 'Habit',
+        habitColor:
+          typeof n.habitColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(n.habitColor)
+            ? n.habitColor
+            : HABIT_COLORS[0].hex,
+        date: n.date,
+        scheduledTime:
+          typeof n.scheduledTime === 'string' && isValidReminderTime(n.scheduledTime)
+            ? n.scheduledTime
+            : DEFAULT_NOTIFICATION_PREFERENCES.defaultReminderTime,
+        title: typeof n.title === 'string' ? n.title : 'Habit reminder',
+        message: typeof n.message === 'string' ? n.message : '',
+        createdAt:
+          typeof n.createdAt === 'string' && !Number.isNaN(Date.parse(n.createdAt))
+            ? n.createdAt
+            : new Date().toISOString(),
+        read: Boolean(n.read),
+      });
+    }
+  }
+
+  // Delivered reminders deduplication map (optional, backward-compatible)
+  const deliveredReminders: Record<string, string> = {};
+  if (obj.deliveredReminders && typeof obj.deliveredReminders === 'object') {
+    for (const [key, val] of Object.entries(
+      obj.deliveredReminders as Record<string, unknown>,
+    )) {
+      if (typeof val === 'string') {
+        deliveredReminders[key] = val;
+      }
+    }
+  }
+
   return {
     ok: true,
     state: {
@@ -262,6 +356,8 @@ export function parseAndValidateImport(rawJson: string): {
       habits,
       completions,
       unlockedAchievements,
+      notifications,
+      deliveredReminders,
     },
   };
 }
