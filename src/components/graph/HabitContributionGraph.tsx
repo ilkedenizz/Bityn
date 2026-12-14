@@ -290,10 +290,11 @@ export function HabitContributionGraph({
   }
 
   // Full detailed variant (365d + year selector + prev/next year history navigation)
+  const completionWord = grid.totalCompletions === 1 ? 'completion' : 'completions';
   const heading =
     period === 'rolling'
-      ? `${grid.totalCompletions.toLocaleString()} completions in the last 365 days`
-      : `${grid.totalCompletions.toLocaleString()} completions in ${period}`;
+      ? `${grid.totalCompletions.toLocaleString()} ${completionWord} in the last 365 days`
+      : `${grid.totalCompletions.toLocaleString()} ${completionWord} in ${period}`;
 
   const rangeSubtitle = `${formatReadableDate(grid.startDate, {
     month: 'short',

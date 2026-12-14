@@ -1,4 +1,17 @@
 import type { CompletionRecord, Habit, HabitStreakResult } from '../domain/types';
+
+/**
+ * Formats a streak unit with proper singular/plural grammar (e.g. "1 day" vs "2 days").
+ */
+export function formatStreakUnit(
+  count: number,
+  unit: HabitStreakResult['unit'],
+): string {
+  if (count !== 1) return unit;
+  if (unit === 'days') return 'day';
+  if (unit === 'sessions') return 'session';
+  return 'week';
+}
 import {
   addDays,
   diffDays,

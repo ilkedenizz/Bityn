@@ -358,7 +358,9 @@ export function ProfilePage() {
                   <span className="font-mono tabular-nums text-[var(--text-primary)]">
                     {state.completions.length.toLocaleString()}
                   </span>
-                  <span>total completions</span>
+                  <span>
+                    total {state.completions.length === 1 ? 'completion' : 'completions'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -399,7 +401,7 @@ export function ProfilePage() {
         {/* Right Overview Column */}
         <div className="min-w-0 space-y-5 lg:col-span-3">
           {/* 4-Card Summary Metrics (unified StatCard design language) */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <StatCard
               label="Current streak"
               value={`${streak.current}d`}
@@ -524,7 +526,7 @@ export function ProfilePage() {
                           </div>
                         </div>
                         <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
-                          {count} logs
+                          {count} {count === 1 ? 'log' : 'logs'}
                         </span>
                       </div>
                       <div className="mt-2.5">

@@ -40,12 +40,12 @@ export function StatCard({
           : 'hover:border-[var(--text-muted)]/60'
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] font-medium tracking-wide text-[var(--text-secondary)] sm:text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[11px] font-medium leading-snug tracking-wide text-[var(--text-secondary)] sm:text-xs">
           {label}
         </span>
         {icon && (
-          <span className="shrink-0 text-[var(--text-muted)]" aria-hidden="true">
+          <span className="mt-0.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true">
             {icon}
           </span>
         )}
@@ -60,7 +60,7 @@ export function StatCard({
         </span>
       </div>
       {sublabel && (
-        <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)] sm:text-xs">
+        <p className="mt-1 text-[11px] leading-snug text-[var(--text-secondary)] sm:text-xs">
           {sublabel}
         </p>
       )}

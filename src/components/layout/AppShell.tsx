@@ -211,13 +211,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   @{state.profile.username}
                 </p>
                 <p className="font-mono text-[10px] text-[var(--text-secondary)]">
-                  {state.completions.length} logs
+                  {state.completions.length} {state.completions.length === 1 ? 'log' : 'logs'}
                 </p>
               </div>
             </button>
             <div
               className="flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-[var(--green-bright)]"
-              title={`Current streak: ${streak.current} days`}
+              title={`Current streak: ${streak.current} ${streak.current === 1 ? 'day' : 'days'}`}
             >
               <Flame className="h-3.5 w-3.5" />
               {streak.current}

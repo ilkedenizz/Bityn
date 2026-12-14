@@ -1,6 +1,7 @@
 import { Check, Flame, History, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import type { Habit, HabitStats } from '../../domain/types';
 import { describeSchedule } from '../../utils/dates';
+import { formatStreakUnit } from '../../utils/streaks';
 
 interface HabitRowProps {
   habit: Habit;
@@ -88,7 +89,7 @@ export function HabitRow({
       <div className="flex shrink-0 items-center gap-2">
         <div
           className="inline-flex items-center gap-1 rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-xs tabular-nums"
-          title={`Current streak: ${stats.streak.current} ${stats.streak.unit} (Best: ${stats.streak.longest})`}
+          title={`Current streak: ${stats.streak.current} ${formatStreakUnit(stats.streak.current, stats.streak.unit)} (Best: ${stats.streak.longest})`}
         >
           <Flame
             className={`h-3.5 w-3.5 ${

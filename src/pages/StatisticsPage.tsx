@@ -20,7 +20,7 @@ import {
   calculateHabitStats,
   calculateWindowCompletionRate,
 } from '../utils/analytics';
-import { calculateOverallStreak } from '../utils/streaks';
+import { calculateOverallStreak, formatStreakUnit } from '../utils/streaks';
 import { describeSchedule } from '../utils/dates';
 import { StatCard } from '../components/ui/StatCard';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -121,7 +121,7 @@ export function StatisticsPage() {
       </div>
 
       {/* Top KPIs */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Current streak"
           value={`${overallStreak.current}d`}
@@ -231,6 +231,8 @@ export function StatisticsPage() {
                       tick={{ fill: axisColor, fontSize: 11 }}
                       axisLine={{ stroke: gridColor }}
                       tickLine={false}
+                      minTickGap={24}
+                      interval="preserveStartEnd"
                     />
                     <YAxis
                       domain={[0, 100]}
@@ -368,10 +370,10 @@ export function StatisticsPage() {
                         {describeSchedule(habit)}
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--text-primary)]">
-                        {stats.streak.current} {stats.streak.unit}
+                        {stats.streak.current} {formatStreakUnit(stats.streak.current, stats.streak.unit)}
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
-                        {stats.streak.longest} {stats.streak.unit}
+                        {stats.streak.longest} {formatStreakUnit(stats.streak.longest, stats.streak.unit)}
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--text-primary)]">
                         {stats.last7DaysRate}%

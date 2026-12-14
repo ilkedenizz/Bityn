@@ -187,7 +187,7 @@ export function CalendarPage() {
       </div>
 
       {/* Monthly Statistics Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Monthly completion rate"
           value={`${calendarData.monthlyCompletionRate}%`}

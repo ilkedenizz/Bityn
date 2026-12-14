@@ -161,34 +161,7 @@ export function buildContributionGrid(
     weeks.push(column);
   }
 
-  // Compute month labels aligned to the week column where a new month begins.
-  // When a rolling range spans two years, tag year transitions (e.g. "Dec '25", "Jan '26")
-  // so identical month names in consecutive years are never confused.
-  const spansMultipleYears = rangeStart.slice(0, 4) !== rangeEnd.slice(0, 4);
-  const monthLabels: Array<{ weekIndex: number; label: string }> = [];
-  let lastMonth = -1;
-  let lastYear = -1;
-  let lastLabelWeek = -3;
-
-  weeks.forEach((week, weekIndex) => {
-    const firstOfMonth = week.find((d) => d.isInRange && d.date.endsWith('-01'));
-    const anchor = firstOfMonth ?? (weekIndex === 0 ? week.find((d) => d.isInRange) : undefined);
-    if (!anchor) return;
-    const parsed = parseDateKey(anchor.date);
-    const monthIdx = parsed.getMonth();
-    const yr = parsed.getFullYear();
-    if ((monthIdx !== lastMonth || yr !== lastYear) && weekIndex - lastLabelWeek >= 2) {
-      const showShortYear =
-        spansMultipleYears && (monthLabels.length === 0 || (lastYear !== -1 && yr !== lastYear));
-      const label = showShortYear
-        ? `${MONTH_SHORT_NAMES[monthIdx]} '${String(yr).slice(2)}`
-        : MONTH_SHORT_NAMES[monthIdx];
-      monthLabels.push({ weekIndex, label });
-      lastMonth = monthIdx;
-      lastYear = yr;
-      lastLabelWeek = weekIndex;
-    }
-  });
+  const monthLabels = computeMonthLabels(weeks, rangeStart, rangeEnd);
 
   return {
     weeks,
@@ -221,6 +194,63 @@ export interface HabitContributionGrid {
   totalCompletions: number;
   startDate: string;
   endDate: string;
+}
+
+function computeMonthLabels(
+  weeks: Array<Array<{ date: string; isInRange: boolean }>>,
+  rangeStart: string,
+  rangeEnd: string,
+): Array<{ weekIndex: number; label: string }> {
+  // Compute month labels aligned to the week column where a new month begins.
+  // When a rolling range spans two years, tag year transitions (e.g. "Dec '25", "Jan '26")
+  // so identical month names in consecutive years are never confused.
+  const spansMultipleYears = rangeStart.slice(0, 4) !== rangeEnd.slice(0, 4);
+  const monthLabels: Array<{ weekIndex: number; label: string }> = [];
+
+  // If week 0 is a partial starting month and the next month's 1st arrives within
+  // 3 columns, skip the cramped week-0 label (matching GitHub's contribution graph)
+  // so labels like "Dec '25" and "Jan '26" never visually overlap.
+  const week0HasFirst =
+    weeks[0]?.some((d) => d.isInRange && d.date.endsWith('-01')) ?? false;
+  const firstNextMonthWeek = weeks.findIndex(
+    (w, idx) => idx > 0 && w.some((d) => d.isInRange && d.date.endsWith('-01')),
+  );
+  const skipPartialWeek0 =
+    !week0HasFirst && firstNextMonthWeek > 0 && firstNextMonthWeek < 4;
+
+  let lastMonth = -1;
+  let lastYear = -1;
+  let lastLabelWeek = -5;
+  let lastWasShortYear = false;
+
+  weeks.forEach((week, weekIndex) => {
+    const firstOfMonth = week.find((d) => d.isInRange && d.date.endsWith('-01'));
+    const anchor =
+      firstOfMonth ??
+      (weekIndex === 0 && !skipPartialWeek0
+        ? week.find((d) => d.isInRange)
+        : undefined);
+    if (!anchor) return;
+    const parsed = parseDateKey(anchor.date);
+    const monthIdx = parsed.getMonth();
+    const yr = parsed.getFullYear();
+    const minGap = lastWasShortYear ? 4 : 3;
+
+    if ((monthIdx !== lastMonth || yr !== lastYear) && weekIndex - lastLabelWeek >= minGap) {
+      const showShortYear =
+        spansMultipleYears && (monthLabels.length === 0 || (lastYear !== -1 && yr !== lastYear));
+      const label = showShortYear
+        ? `${MONTH_SHORT_NAMES[monthIdx]} '${String(yr).slice(2)}`
+        : MONTH_SHORT_NAMES[monthIdx];
+      monthLabels.push({ weekIndex, label });
+      lastMonth = monthIdx;
+      lastYear = yr;
+      lastLabelWeek = weekIndex;
+      lastWasShortYear = showShortYear;
+    }
+  });
+
+  return monthLabels;
 }
 
 /**
@@ -322,31 +352,7 @@ export function buildHabitContributionGrid(
     weeks.push(column);
   }
 
-  const spansMultipleYears = rangeStart.slice(0, 4) !== rangeEnd.slice(0, 4);
-  const monthLabels: Array<{ weekIndex: number; label: string }> = [];
-  let lastMonth = -1;
-  let lastYear = -1;
-  let lastLabelWeek = -3;
-
-  weeks.forEach((week, weekIndex) => {
-    const firstOfMonth = week.find((d) => d.isInRange && d.date.endsWith('-01'));
-    const anchor = firstOfMonth ?? (weekIndex === 0 ? week.find((d) => d.isInRange) : undefined);
-    if (!anchor) return;
-    const parsed = parseDateKey(anchor.date);
-    const monthIdx = parsed.getMonth();
-    const yr = parsed.getFullYear();
-    if ((monthIdx !== lastMonth || yr !== lastYear) && weekIndex - lastLabelWeek >= 2) {
-      const showShortYear =
-        spansMultipleYears && (monthLabels.length === 0 || (lastYear !== -1 && yr !== lastYear));
-      const label = showShortYear
-        ? `${MONTH_SHORT_NAMES[monthIdx]} '${String(yr).slice(2)}`
-        : MONTH_SHORT_NAMES[monthIdx];
-      monthLabels.push({ weekIndex, label });
-      lastMonth = monthIdx;
-      lastYear = yr;
-      lastLabelWeek = weekIndex;
-    }
-  });
+  const monthLabels = computeMonthLabels(weeks, rangeStart, rangeEnd);
 
   return {
     habitId: habit.id,

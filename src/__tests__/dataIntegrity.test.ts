@@ -94,8 +94,14 @@ describe('data integrity & December 2025 accuracy', () => {
     expect(dec2025RollingCells.length).toBeGreaterThan(0);
     expect(dec2025RollingCells.every((d) => !d.completed && d.level === 0)).toBe(true);
 
-    // Month labels clearly disambiguate Dec '25 from Dec (2026)
-    expect(rollingHabitGrid.monthLabels[0].label).toBe("Dec '25");
+    // Month labels clearly tag the year transition and maintain safe spacing so labels never overlap
+    expect(rollingHabitGrid.monthLabels[0].label).toBe("Jan '26");
+    for (let i = 1; i < rollingHabitGrid.monthLabels.length; i++) {
+      const prev = rollingHabitGrid.monthLabels[i - 1];
+      const curr = rollingHabitGrid.monthLabels[i];
+      const minGap = prev.label.includes("'") ? 4 : 3;
+      expect(curr.weekIndex - prev.weekIndex).toBeGreaterThanOrEqual(minGap);
+    }
 
     // Check full 2025 calendar year view
     const year2025HabitGrid = buildHabitContributionGrid(habit, completions, {

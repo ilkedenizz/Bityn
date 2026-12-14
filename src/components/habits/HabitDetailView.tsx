@@ -27,6 +27,7 @@ import {
   buildHabitWeeklySeries,
   calculateHabitStats,
 } from '../../utils/analytics';
+import { formatStreakUnit } from '../../utils/streaks';
 import {
   describeSchedule,
   formatReadableDate,
@@ -275,7 +276,7 @@ export function HabitDetailView() {
               >
                 {stats.streak.current}{' '}
                 <span className="text-xs font-normal text-[var(--text-secondary)]">
-                  {stats.streak.unit}
+                  {formatStreakUnit(stats.streak.current, stats.streak.unit)}
                 </span>
               </div>
               <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">
@@ -295,7 +296,7 @@ export function HabitDetailView() {
               <div className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {stats.streak.longest}{' '}
                 <span className="text-xs font-normal text-[var(--text-secondary)]">
-                  {stats.streak.unit}
+                  {formatStreakUnit(stats.streak.longest, stats.streak.unit)}
                 </span>
               </div>
               <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">
@@ -403,6 +404,8 @@ export function HabitDetailView() {
                       tick={{ fill: axisColor, fontSize: 10 }}
                       axisLine={{ stroke: gridColor }}
                       tickLine={false}
+                      minTickGap={24}
+                      interval="preserveStartEnd"
                     />
                     <YAxis
                       domain={[0, 100]}

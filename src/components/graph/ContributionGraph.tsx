@@ -78,10 +78,11 @@ export function ContributionGraph({
   // Label alternate weekday rows like GitHub (indices 1, 3, 5)
   const labelRowIndices = new Set([1, 3, 5]);
 
+  const completionWord = grid.totalContributions === 1 ? 'completion' : 'completions';
   const periodHeading =
     period === 'rolling'
-      ? `${grid.totalContributions.toLocaleString()} completions in the last 365 days`
-      : `${grid.totalContributions.toLocaleString()} completions in ${period}`;
+      ? `${grid.totalContributions.toLocaleString()} ${completionWord} in the last 365 days`
+      : `${grid.totalContributions.toLocaleString()} ${completionWord} in ${period}`;
 
   const rangeSubtitle = `${formatReadableDate(grid.startDate, {
     month: 'short',

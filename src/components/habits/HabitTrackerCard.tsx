@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { CompletionRecord, Habit, HabitStats, ThemeMode } from '../../domain/types';
 import { describeSchedule } from '../../utils/dates';
+import { formatStreakUnit } from '../../utils/streaks';
 import { HabitIcon } from './HabitIcon';
 import { HabitContributionGraph } from '../graph/HabitContributionGraph';
 
@@ -192,7 +193,7 @@ export function HabitTrackerCard({
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span
               className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-primary)]"
-              title={`Current streak: ${stats.streak.current} ${stats.streak.unit}`}
+              title={`Current streak: ${stats.streak.current} ${formatStreakUnit(stats.streak.current, stats.streak.unit)}`}
             >
               <Flame
                 className="h-3.5 w-3.5"
@@ -202,7 +203,7 @@ export function HabitTrackerCard({
               />
               <strong className="font-semibold">{stats.streak.current}</strong>
               <span className="text-[11px] text-[var(--text-secondary)]">
-                {stats.streak.unit}
+                {formatStreakUnit(stats.streak.current, stats.streak.unit)}
               </span>
             </span>
 
