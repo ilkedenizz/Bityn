@@ -22,6 +22,7 @@ export interface BitynBackupMetadata {
   completionCount: number;
   achievementCount: number;
   notificationCount: number;
+  includesProfilePhoto: boolean;
 }
 
 export interface BitynBackupEnvelope {
@@ -44,6 +45,7 @@ export interface BackupInspectionSummary {
   achievementCount: number;
   notificationCount: number;
   activeRemindersCount: number;
+  includesProfilePhoto: boolean;
   duplicateCompletionsRemoved: number;
   invalidCompletions: InvalidCompletionReport[];
   integrityAnomalies: AuditedCompletionAnomaly[];
@@ -83,6 +85,7 @@ export function createBackupEnvelope(
       completionCount: clonedState.completions.length,
       achievementCount: Object.keys(clonedState.unlockedAchievements).length,
       notificationCount: (clonedState.notifications ?? []).length,
+      includesProfilePhoto: Boolean(clonedState.profile.avatarDataUrl),
     },
     data: clonedState,
   };
@@ -253,6 +256,7 @@ export function inspectAndValidateBackup(
       achievementCount: Object.keys(sanitized.state.unlockedAchievements).length,
       notificationCount: (sanitized.state.notifications ?? []).length,
       activeRemindersCount,
+      includesProfilePhoto: Boolean(sanitized.state.profile.avatarDataUrl),
       duplicateCompletionsRemoved,
       invalidCompletions,
       integrityAnomalies,
@@ -348,9 +352,16 @@ export function mergeBitynStates(
     ...(current.deliveredReminders ?? {}),
   };
 
+  // Preserve current user profile, restoring an incoming profile photo only if current has none
+  const mergedProfile =
+    !current.profile.avatarDataUrl && incoming.profile.avatarDataUrl
+      ? { ...current.profile, avatarDataUrl: incoming.profile.avatarDataUrl }
+      : current.profile;
+
   return {
     merged: {
       ...current,
+      profile: mergedProfile,
       habits: mergedHabits,
       completions: mergedCompletions,
       unlockedAchievements: mergedAchievements,

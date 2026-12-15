@@ -85,7 +85,10 @@ export function ShareProfileCardModal({ open, onClose }: ShareProfileCardModalPr
     if (!privacy.sharingEnabled || exportingPng) return;
     setExportingPng(true);
     try {
-      const pngBlob = await renderProfileCardToPngBlob(svgString, 1200, 630, 2);
+      const pngBlob = await renderProfileCardToPngBlob(svgString, 1200, 630, 2, {
+        avatarDataUrl: shareableData.avatarDataUrl,
+        avatarColor: shareableData.avatarColor,
+      });
       const url = URL.createObjectURL(pngBlob);
       const fileName = `bityn-profile-${state.profile.username}-${todayKey}.png`;
       const link = document.createElement('a');

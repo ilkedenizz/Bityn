@@ -17,9 +17,9 @@ import {
 import type { NavSection } from '../../domain/types';
 import { useApp } from '../../context/AppContext';
 import { calculateOverallStreak } from '../../utils/streaks';
-import { getProfileInitials } from '../../utils/profileCard';
 import { DEFAULT_AVATAR_COLOR } from '../../domain/constants';
 import { BrandMark } from './BrandMark';
+import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { NotificationCenter } from '../notifications/NotificationCenter';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Bell className="h-4 w-4" />
             {unreadNotificationCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--green-bright)] px-1 font-mono text-[9px] font-bold text-[#0D1117]">
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--green-bright)] px-1 font-mono text-[9px] font-bold text-[var(--badge-text)]">
                 {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
               </span>
             )}
@@ -194,18 +194,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => handleNav('profile')}
-              className="flex min-w-0 items-center gap-2 text-left"
+              className="flex min-w-0 items-center gap-2.5 text-left"
             >
-              <div
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold uppercase"
-                style={{
-                  borderColor: `${state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR}66`,
-                  backgroundColor: `${state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR}1A`,
-                  color: state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR,
-                }}
-              >
-                {getProfileInitials(state.profile.displayName, state.profile.username)}
-              </div>
+              <ProfileAvatar
+                displayName={state.profile.displayName}
+                username={state.profile.username}
+                avatarColor={state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR}
+                avatarDataUrl={state.profile.avatarDataUrl}
+                size="sm"
+              />
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-[var(--text-primary)]">
                   @{state.profile.username}
@@ -257,7 +254,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Bell className="h-4 w-4" />
             {unreadNotificationCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--green-bright)] px-1 font-mono text-[9px] font-bold text-[#0D1117]">
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--green-bright)] px-1 font-mono text-[9px] font-bold text-[var(--badge-text)]">
                 {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
               </span>
             )}

@@ -129,11 +129,11 @@ export function HabitDetailView() {
         : monthlySeries;
 
   const isLight = state.preferences.theme === 'light';
-  const gridColor = isLight ? '#E5E8EC' : '#21262D';
-  const axisColor = isLight ? '#656D76' : '#8B949E';
-  const tooltipBg = isLight ? '#FFFFFF' : '#21262D';
-  const tooltipBorder = isLight ? '#D0D7DE' : '#30363D';
-  const tooltipText = isLight ? '#1F2328' : '#E6EDF3';
+  const gridColor = isLight ? '#E2E7ED' : '#212832';
+  const axisColor = isLight ? '#4B5563' : '#9DA7B3';
+  const tooltipBg = isLight ? '#FFFFFF' : '#1C222B';
+  const tooltipBorder = isLight ? '#C2CBD6' : '#363F4C';
+  const tooltipText = isLight ? '#14191F' : '#F0F6FC';
 
   return (
     <div

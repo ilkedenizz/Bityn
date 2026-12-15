@@ -24,6 +24,7 @@ import {
 } from '../domain/constants';
 import { isFutureDate, isValidDateKey, toLocalDateKey } from './dates';
 import { isValidReminderTime } from './reminders';
+import { isValidAvatarDataUrl } from './avatar';
 
 const VALID_HABIT_ICON_IDS = new Set<string>(HABIT_ICONS.map((i) => i.id));
 
@@ -94,9 +95,18 @@ export function validateUsername(username: string): string | null {
   return null;
 }
 
-const VALID_THEMES: ThemeMode[] = ['dark', 'dimmed', 'light'];
+const VALID_THEMES: ThemeMode[] = ['dark', 'light'];
 const VALID_PALETTES = Object.keys(GRAPH_PALETTES) as GraphPaletteId[];
 const VALID_CARD_THEMES = Object.keys(PROFILE_CARD_THEMES) as ProfileCardTheme[];
+
+/**
+ * Normalizes theme preferences, safely mapping legacy 'dimmed' values to 'dark'.
+ */
+export function normalizeThemeMode(value: unknown, fallback: ThemeMode = 'dark'): ThemeMode {
+  if (value === 'light') return 'light';
+  if (value === 'dark' || value === 'dimmed') return 'dark';
+  return VALID_THEMES.includes(value as ThemeMode) ? (value as ThemeMode) : fallback;
+}
 
 /**
  * Validates and sanitizes an imported JSON payload into a safe, deduplicated BitynState.
@@ -291,6 +301,10 @@ export function parseAndValidateImport(rawJson: string): {
       ? rawProfile.avatarColor
       : DEFAULT_AVATAR_COLOR;
 
+  const avatarDataUrl = isValidAvatarDataUrl(rawProfile.avatarDataUrl)
+    ? rawProfile.avatarDataUrl
+    : undefined;
+
   const cardTheme = VALID_CARD_THEMES.includes(rawProfile.cardTheme as ProfileCardTheme)
     ? (rawProfile.cardTheme as ProfileCardTheme)
     : 'github-dark';
@@ -310,6 +324,7 @@ export function parseAndValidateImport(rawJson: string): {
         ? rawProfile.joinedAt
         : defaults.profile.joinedAt,
     avatarColor,
+    ...(avatarDataUrl ? { avatarDataUrl } : {}),
     cardTheme,
     privacy,
   };
@@ -318,9 +333,7 @@ export function parseAndValidateImport(rawJson: string): {
   const rawPrefs = (obj.preferences ?? {}) as Record<string, unknown>;
   const rawNotifPrefs = (rawPrefs.notifications ?? {}) as Record<string, unknown>;
   const preferences = {
-    theme: VALID_THEMES.includes(rawPrefs.theme as ThemeMode)
-      ? (rawPrefs.theme as ThemeMode)
-      : defaults.preferences.theme,
+    theme: normalizeThemeMode(rawPrefs.theme, defaults.preferences.theme),
     graphPalette: VALID_PALETTES.includes(rawPrefs.graphPalette as GraphPaletteId)
       ? (rawPrefs.graphPalette as GraphPaletteId)
       : defaults.preferences.graphPalette,

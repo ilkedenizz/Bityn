@@ -151,6 +151,7 @@ export function ImportBackupModal({
                 {!hasWarnings ? (
                   <p className="text-[11px] text-[var(--text-secondary)]">
                     All dates, habit references, and completion records are clean with zero duplicates.
+                    {summary.includesProfilePhoto ? ' Includes your saved profile photo.' : ''}
                   </p>
                 ) : (
                   <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-secondary)]">

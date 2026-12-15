@@ -42,7 +42,7 @@ export interface CompletionRecord {
   completedAt: string; // ISO timestamp
 }
 
-export type ThemeMode = 'dark' | 'dimmed' | 'light';
+export type ThemeMode = 'dark' | 'light';
 
 export type GraphPaletteId = 'github' | 'emerald' | 'ocean' | 'violet' | 'amber';
 
@@ -73,6 +73,8 @@ export interface UserProfile {
   joinedAt: string; // ISO timestamp
   /** Optional custom monogram avatar accent color (backward-compatible) */
   avatarColor?: string;
+  /** Optional locally stored circular profile photo as compressed base64 data URL */
+  avatarDataUrl?: string;
   /** Optional shareable profile card visual theme (backward-compatible) */
   cardTheme?: ProfileCardTheme;
   /** Optional granular privacy controls for shareable profile card */

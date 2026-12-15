@@ -8,9 +8,11 @@ import {
   FileSpreadsheet,
   Info,
   Lock,
+  Moon,
   Palette,
   ShieldCheck,
   Sliders,
+  Sun,
   Trash2,
   Upload,
   User,
@@ -35,24 +37,29 @@ import {
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { ImportBackupModal } from '../components/settings/ImportBackupModal';
 
-const THEMES: Array<{ id: ThemeMode; label: string; description: string; previewBg: string }> = [
+const THEMES: Array<{
+  id: ThemeMode;
+  label: string;
+  description: string;
+  previewBg: string;
+  previewCard: string;
+  previewBorder: string;
+}> = [
   {
     id: 'dark',
-    label: 'GitHub Dark',
-    description: 'High-contrast #0D1117 default',
-    previewBg: '#0D1117',
-  },
-  {
-    id: 'dimmed',
-    label: 'Dark Dimmed',
-    description: 'Softer #1C2128 slate surfaces',
-    previewBg: '#1C2128',
+    label: 'Dark',
+    description: 'Deep black canvas with high-contrast dark surfaces',
+    previewBg: '#090C10',
+    previewCard: '#131820',
+    previewBorder: '#363F4C',
   },
   {
     id: 'light',
     label: 'Light',
-    description: 'Clean daytime #F6F8FA workspace',
-    previewBg: '#F6F8FA',
+    description: 'Clean light canvas with crisp white cards and dark text',
+    previewBg: '#F2F4F7',
+    previewCard: '#FFFFFF',
+    previewBorder: '#C2CBD6',
   },
 ];
 
@@ -355,7 +362,10 @@ export function SettingsPage() {
             <span className="block text-xs font-medium text-[var(--text-primary)]">
               Interface theme
             </span>
-            <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Applies immediately across every page, chart, and modal. Saved locally.
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {THEMES.map((t) => {
                 const selected = state.preferences.theme === t.id;
                 return (
@@ -364,22 +374,48 @@ export function SettingsPage() {
                     type="button"
                     onClick={() => updatePreferences({ theme: t.id })}
                     aria-pressed={selected}
-                    className={`flex items-start gap-3 rounded-md border p-3 text-left transition-colors ${
+                    className={`flex items-start gap-3 rounded-lg border p-3.5 text-left transition-all ${
                       selected
-                        ? 'border-[var(--green-bright)] bg-[var(--green-primary)]/10'
-                        : 'border-[var(--border-default)] bg-[var(--bg-canvas)] hover:border-[var(--text-muted)]'
+                        ? 'border-[var(--green-bright)] bg-[var(--green-primary)]/10 shadow-xs'
+                        : 'border-[var(--border-card)] bg-[var(--bg-canvas)] hover:border-[var(--border-card-hover)]'
                     }`}
                   >
                     <span
-                      className="mt-0.5 h-5 w-5 shrink-0 rounded border border-[var(--border-default)]"
-                      style={{ backgroundColor: t.previewBg }}
-                    />
+                      className="mt-0.5 flex h-9 w-11 shrink-0 flex-col justify-between rounded-md border p-1.5"
+                      style={{
+                        backgroundColor: t.previewBg,
+                        borderColor: t.previewBorder,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="h-2.5 w-full rounded-[2px] border"
+                        style={{
+                          backgroundColor: t.previewCard,
+                          borderColor: t.previewBorder,
+                        }}
+                      />
+                      <span className="flex items-center gap-1">
+                        <span className="h-1.5 w-3 rounded-full bg-[#39D353]" />
+                        <span
+                          className="h-1.5 w-4 rounded-full"
+                          style={{ backgroundColor: t.previewBorder }}
+                        />
+                      </span>
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
-                        {t.label}
+                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                        <span className="inline-flex items-center gap-1.5">
+                          {t.id === 'dark' ? (
+                            <Moon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                          ) : (
+                            <Sun className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                          )}
+                          {t.label}
+                        </span>
                         {selected && <Check className="h-3.5 w-3.5 text-[var(--green-bright)]" />}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                      <p className="mt-1 text-[11px] leading-snug text-[var(--text-secondary)]">
                         {t.description}
                       </p>
                     </div>

@@ -15,6 +15,7 @@ import {
 import { buildContributionGrid, type ContributionGrid } from './analytics';
 import { calculateOverallStreak } from './streaks';
 import { getLocalDateKey } from './dates';
+import { isValidAvatarDataUrl } from './avatar';
 
 export interface ShareableStatItem {
   key: string;
@@ -28,6 +29,7 @@ export interface ShareableProfileData {
   displayName: string;
   initials: string;
   avatarColor: string;
+  avatarDataUrl: string | null;
   cardTheme: ProfileCardTheme;
   joinedLabel: string;
   bio: string | null;
@@ -141,6 +143,9 @@ export function buildShareableProfileData(
     displayName: state.profile.displayName || state.profile.username,
     initials: getProfileInitials(state.profile.displayName, state.profile.username),
     avatarColor: state.profile.avatarColor ?? DEFAULT_AVATAR_COLOR,
+    avatarDataUrl: isValidAvatarDataUrl(state.profile.avatarDataUrl)
+      ? state.profile.avatarDataUrl
+      : null,
     cardTheme: state.profile.cardTheme ?? 'github-dark',
     joinedLabel,
     bio: privacy.showBio && state.profile.bio.trim() ? state.profile.bio.trim() : null,
@@ -206,15 +211,35 @@ export function renderProfileCardSvg(data: ShareableProfileData): string {
     `<rect x="28" y="28" width="${width - 56}" height="4" rx="2" fill="${data.avatarColor}" />`,
   );
 
-  // Header: Avatar + Name + Username + Joined + BITYN Brand Mark
+  // Header: Circular Avatar (real photo or monogram fallback) + Name + Username + Joined + BITYN Brand Mark
   const avatarX = 68;
   const avatarY = 68;
-  parts.push(
-    `<rect x="${avatarX}" y="${avatarY}" width="76" height="76" rx="14" fill="${data.avatarColor}22" stroke="${data.avatarColor}88" stroke-width="1.5" />`,
-  );
-  parts.push(
-    `<text x="${avatarX + 38}" y="${avatarY + 48}" text-anchor="middle" font-family="${fontMono}" font-size="28" font-weight="700" fill="${data.avatarColor}">${escapeXml(data.initials)}</text>`,
-  );
+  const avatarSize = 76;
+  const avatarCx = avatarX + avatarSize / 2;
+  const avatarCy = avatarY + avatarSize / 2;
+  const avatarR = avatarSize / 2;
+
+  if (data.avatarDataUrl) {
+    parts.push(
+      `<defs><clipPath id="bityn-card-avatar-clip"><circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" /></clipPath></defs>`,
+    );
+    parts.push(
+      `<circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" fill="${theme.bg}" />`,
+    );
+    parts.push(
+      `<image href="${escapeXml(data.avatarDataUrl)}" x="${avatarX}" y="${avatarY}" width="${avatarSize}" height="${avatarSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#bityn-card-avatar-clip)" />`,
+    );
+    parts.push(
+      `<circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" fill="none" stroke="${data.avatarColor}99" stroke-width="2" />`,
+    );
+  } else {
+    parts.push(
+      `<circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" fill="${data.avatarColor}22" stroke="${data.avatarColor}88" stroke-width="2" />`,
+    );
+    parts.push(
+      `<text x="${avatarCx}" y="${avatarCy + 10}" text-anchor="middle" font-family="${fontMono}" font-size="28" font-weight="700" fill="${data.avatarColor}">${escapeXml(data.initials)}</text>`,
+    );
+  }
 
   parts.push(
     `<text x="166" y="100" font-family="${fontSans}" font-size="28" font-weight="700" fill="${theme.textPrimary}">${escapeXml(truncateText(data.displayName, 34))}</text>`,
@@ -395,14 +420,29 @@ export function renderProfileCardSvg(data: ShareableProfileData): string {
   return parts.join('');
 }
 
+function loadImageAsync(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Failed to load image resource.'));
+    image.src = src;
+  });
+}
+
 /**
  * Renders the profile card SVG to a crisp 2x Retina PNG Blob completely inside the browser.
+ * When a local `avatarDataUrl` is present, it is explicitly composited circularly on the
+ * 2D canvas so PNG output reliably includes the photo across all browsers.
  */
 export function renderProfileCardToPngBlob(
   svgString: string,
   width: number = 1200,
   height: number = 630,
   scale: number = 2,
+  options?: {
+    avatarDataUrl?: string | null;
+    avatarColor?: string;
+  },
 ): Promise<Blob> {
   return new Promise((resolve, reject) => {
     if (typeof document === 'undefined' || typeof Image === 'undefined') {
@@ -415,35 +455,74 @@ export function renderProfileCardToPngBlob(
     const img = new Image();
 
     img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = width * scale;
-        canvas.height = height * scale;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
+      void (async () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = width * scale;
+          canvas.height = height * scale;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URL.revokeObjectURL(url);
+            reject(new Error('Canvas 2D context is unavailable.'));
+            return;
+          }
+          ctx.scale(scale, scale);
+          ctx.drawImage(img, 0, 0, width, height);
           URL.revokeObjectURL(url);
-          reject(new Error('Canvas 2D context is unavailable.'));
-          return;
-        }
-        ctx.scale(scale, scale);
-        ctx.drawImage(img, 0, 0, width, height);
-        URL.revokeObjectURL(url);
 
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) {
-              reject(new Error('Failed to encode PNG image.'));
-              return;
+          // Explicitly composite circular photo onto canvas for guaranteed cross-browser fidelity
+          if (options?.avatarDataUrl && isValidAvatarDataUrl(options.avatarDataUrl)) {
+            try {
+              const avatarImg = await loadImageAsync(options.avatarDataUrl);
+              const ax = 68;
+              const ay = 68;
+              const size = 76;
+              const cx = ax + size / 2;
+              const cy = ay + size / 2;
+              const r = size / 2;
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(cx, cy, r, 0, Math.PI * 2);
+              ctx.closePath();
+              ctx.clip();
+
+              const srcW = avatarImg.naturalWidth || avatarImg.width;
+              const srcH = avatarImg.naturalHeight || avatarImg.height;
+              const side = Math.min(srcW, srcH);
+              const sx = Math.floor((srcW - side) / 2);
+              const sy = Math.floor((srcH - side) / 2);
+              ctx.drawImage(avatarImg, sx, sy, side, side, ax, ay, size, size);
+              ctx.restore();
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(cx, cy, r, 0, Math.PI * 2);
+              ctx.strokeStyle = `${options.avatarColor ?? DEFAULT_AVATAR_COLOR}99`;
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.restore();
+            } catch {
+              // Keep SVG rendering if secondary photo compositing fails
             }
-            resolve(blob);
-          },
-          'image/png',
-          1,
-        );
-      } catch (err) {
-        URL.revokeObjectURL(url);
-        reject(err instanceof Error ? err : new Error('PNG rendering failed.'));
-      }
+          }
+
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('Failed to encode PNG image.'));
+                return;
+              }
+              resolve(blob);
+            },
+            'image/png',
+            1,
+          );
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err instanceof Error ? err : new Error('PNG rendering failed.'));
+        }
+      })();
     };
 
     img.onerror = () => {

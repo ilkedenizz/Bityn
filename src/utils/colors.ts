@@ -59,7 +59,7 @@ export function generateHabitColorScale(
     ];
   }
 
-  const canvasBase = theme === 'dimmed' ? '#22272E' : '#161B22';
+  const canvasBase = '#161B22';
   return [
     canvasBase,
     mixHex(canvasBase, habitHex, 0.3),

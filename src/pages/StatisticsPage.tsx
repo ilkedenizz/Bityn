@@ -102,11 +102,13 @@ export function StatisticsPage() {
         : monthlySeries;
 
   const isLight = state.preferences.theme === 'light';
-  const gridColor = isLight ? '#E5E8EC' : '#21262D';
-  const axisColor = isLight ? '#656D76' : '#8B949E';
-  const tooltipBg = isLight ? '#FFFFFF' : '#21262D';
-  const tooltipBorder = isLight ? '#D0D7DE' : '#30363D';
-  const tooltipText = isLight ? '#1F2328' : '#E6EDF3';
+  const gridColor = isLight ? '#E2E7ED' : '#212832';
+  const axisColor = isLight ? '#4B5563' : '#9DA7B3';
+  const tooltipBg = isLight ? '#FFFFFF' : '#1C222B';
+  const tooltipBorder = isLight ? '#C2CBD6' : '#363F4C';
+  const tooltipText = isLight ? '#14191F' : '#F0F6FC';
+  const areaStroke = isLight ? '#1F883D' : '#39D353';
+  const barFill = isLight ? '#1F883D' : '#2EA043';
 
   return (
     <div className="space-y-6">
@@ -221,8 +223,8 @@ export function StatisticsPage() {
                   >
                     <defs>
                       <linearGradient id="bitynRateGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#39D353" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#39D353" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor={areaStroke} stopOpacity={isLight ? 0.25 : 0.35} />
+                        <stop offset="95%" stopColor={areaStroke} stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
@@ -257,10 +259,10 @@ export function StatisticsPage() {
                     <Area
                       type="monotone"
                       dataKey="rate"
-                      stroke="#39D353"
+                      stroke={areaStroke}
                       strokeWidth={2}
                       fill="url(#bitynRateGrad)"
-                      activeDot={{ r: 4, fill: '#39D353' }}
+                      activeDot={{ r: 4, fill: areaStroke }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -308,7 +310,7 @@ export function StatisticsPage() {
                       }}
                       formatter={(value) => [value, 'Completions']}
                     />
-                    <Bar dataKey="count" fill="#2EA043" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="count" fill={barFill} radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
