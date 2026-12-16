@@ -52,6 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     state,
     todayKey,
+    openLanding,
     activeSection,
     setActiveSection,
     achievements,
@@ -92,7 +93,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] lg:flex">
         {/* Brand header */}
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-muted)] px-4 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={openLanding}
+            title="View BITYN product home"
+            aria-label="Back to BITYN home"
+            className="flex min-w-0 items-center gap-2.5 rounded-md text-left transition-opacity hover:opacity-85"
+          >
             <BrandMark size={30} />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -107,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Build. Improve. Track. Your Next.
               </p>
             </div>
-          </div>
+          </button>
           <button
             type="button"
             onClick={() => setNotifOpen(true)}
@@ -235,10 +242,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openLanding}
+            title="View BITYN product home"
+            aria-label="Back to BITYN home"
+            className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-85"
+          >
             <BrandMark size={24} />
             <span className="font-mono text-sm font-bold tracking-wider">BITYN</span>
-          </div>
+          </button>
         </div>
 
         <div className="flex items-center gap-2">

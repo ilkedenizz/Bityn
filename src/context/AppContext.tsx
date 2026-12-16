@@ -52,6 +52,12 @@ import {
   requestBrowserNotificationPermission,
   type BrowserNotificationStatus,
 } from '../utils/reminders';
+import {
+  buildAppPath,
+  getLandingPath,
+  parseRoute,
+  type AppView,
+} from '../utils/routing';
 
 export interface ToastItem {
   id: string;
@@ -66,6 +72,9 @@ interface AppContextValue {
   state: BitynState;
   isHydrated: boolean;
   todayKey: string;
+  activeView: AppView;
+  openApp: (section?: NavSection) => void;
+  openLanding: () => void;
   activeSection: NavSection;
   setActiveSection: (section: NavSection) => void;
   achievements: EvaluatedAchievement[];
@@ -132,11 +141,20 @@ function generateId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function getInitialRoute() {
+  if (typeof window === 'undefined') {
+    return { view: 'landing' as AppView, section: 'dashboard' as NavSection };
+  }
+  return parseRoute(window.location.pathname, window.location.hash);
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const initialRoute = useMemo(() => getInitialRoute(), []);
   const [state, setState] = useState<BitynState>(() => createDefaultState());
   const [isHydrated, setIsHydrated] = useState(false);
   const [todayKey, setTodayKey] = useState<string>(() => getLocalDateKey());
-  const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
+  const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [activeSection, setActiveSectionState] = useState<NavSection>(initialRoute.section);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isQuickAddOpen, setQuickAddOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
@@ -197,10 +215,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
-  // Apply theme to documentElement
+  // Apply theme to documentElement & browser theme-color meta
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.preferences.theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute(
+        'content',
+        state.preferences.theme === 'light' ? '#F2F4F7' : '#090C10',
+      );
+    }
   }, [state.preferences.theme]);
+
+  // Keep view and activeSection synchronized with browser Back/Forward navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const parsed = parseRoute(window.location.pathname, window.location.hash);
+      setActiveView(parsed.view);
+      setActiveSectionState(parsed.section);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const setActiveSection = useCallback((section: NavSection) => {
+    setActiveSectionState(section);
+    setActiveView('app');
+    if (typeof window !== 'undefined') {
+      const target = buildAppPath(section);
+      if (window.location.pathname !== target) {
+        window.history.pushState({ view: 'app', section }, '', target);
+      }
+    }
+  }, []);
+
+  const openApp = useCallback((section: NavSection = 'dashboard') => {
+    setActiveSectionState(section);
+    setActiveView('app');
+    if (typeof window !== 'undefined') {
+      const target = buildAppPath(section);
+      if (window.location.pathname !== target || window.location.hash) {
+        window.history.pushState({ view: 'app', section }, '', target);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const openLanding = useCallback(() => {
+    setActiveView('landing');
+    if (typeof window !== 'undefined') {
+      const target = getLandingPath();
+      if (window.location.pathname !== target || window.location.hash) {
+        window.history.pushState({ view: 'landing' }, '', target);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
 
   // Persist state changes only after hydration and only on actual state mutations
   useEffect(() => {
@@ -772,6 +843,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       state,
       isHydrated,
       todayKey,
+      activeView,
+      openApp,
+      openLanding,
       activeSection,
       setActiveSection,
       achievements: achievementResult.evaluated,
@@ -815,7 +889,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       state,
       isHydrated,
       todayKey,
+      activeView,
+      openApp,
+      openLanding,
       activeSection,
+      setActiveSection,
       achievementResult.evaluated,
       toasts,
       dismissToast,

@@ -213,6 +213,20 @@
   box-shadow: var(--shadow-elevated);
 }
 
+/* Subtle architectural grid backdrop for landing hero */
+.bityn-hero-grid {
+  background-image:
+    linear-gradient(to right, var(--border-muted) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-muted) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 80% 65% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 0%, #000 35%, transparent 100%);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 /* Full reduced-motion compliance */
 @media (prefers-reduced-motion: reduce) {
   *,

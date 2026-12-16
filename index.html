@@ -3,11 +3,54 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BITYN — Build. Improve. Track. Your Next.</title>
+    <title>BITYN — Build. Improve. Track. Your Next. | Local-First Habit Tracker</title>
+    <meta
+      name="description"
+      content="BITYN is a GitHub-inspired, local-first habit tracking web app with independent 365-day contribution graphs per habit, monthly calendar history, statistics, achievements, and shareable profile cards."
+    />
+    <meta name="theme-color" content="#090C10" />
+    <meta name="application-name" content="BITYN" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BITYN" />
+    <meta property="og:title" content="BITYN — Build. Improve. Track. Your Next." />
+    <meta
+      property="og:description"
+      content="Make daily consistency visible with independent GitHub-style contribution graphs, monthly calendar history, statistics, and 100% local-first browser storage."
+    />
+    <meta property="og:image" content="/og-card.svg" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BITYN — Build. Improve. Track. Your Next." />
+    <meta
+      name="twitter:description"
+      content="GitHub-inspired habit tracking with independent 365-day contribution graphs, calendar history, and local-first IndexedDB privacy."
+    />
+    <meta name="twitter:image" content="/og-card.svg" />
+
+    <!-- Prevent theme flash before React hydrates -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('bityn_state_v1');
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          var theme = parsed && parsed.preferences && parsed.preferences.theme;
+          document.documentElement.setAttribute(
+            'data-theme',
+            theme === 'light' ? 'light' : 'dark',
+          );
+        } catch (e) {}
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
