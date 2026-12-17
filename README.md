@@ -19,6 +19,25 @@ Inspired by GitHub's contribution graph, BITYN gives every habit its own activit
 
 ---
 
+## 📸 Screenshots
+
+| Dashboard | Habit Detail |
+| :---: | :---: |
+| ![BITYN Dashboard](public/screenshots/dashboard.png) | ![BITYN Habit Detail](public/screenshots/habit-detail.png) |
+| **Dashboard** — Daily progress overview, active streaks, and independent per-habit contribution cards. | **Habit Detail** — Dedicated 365-day contribution heatmap, streak metrics, consistency chart, and completion log. |
+
+| Calendar & History | Statistics |
+| :---: | :---: |
+| ![BITYN Calendar](public/screenshots/calendar.png) | ![BITYN Statistics](public/screenshots/statistics.png) |
+| **Calendar & History** — Monthly activity intensity grid with daily breakdowns and verified past-day editing. | **Statistics** — Schedule-aware completion trends, weekday distribution, and individual habit performance. |
+
+| Profile |
+| :---: |
+| ![BITYN Profile](public/screenshots/profile.png) |
+| **Profile** — Local circular avatar photo, achievements showcase, 365-day contribution graph, and shareable PNG cards. |
+
+---
+
 ## 🚀 Features
 
 ### 📊 Personal Contribution Graphs
