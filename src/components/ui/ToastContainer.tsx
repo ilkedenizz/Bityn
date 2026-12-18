@@ -10,12 +10,12 @@ export function ToastContainer() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed right-3 bottom-20 left-3 z-[70] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-full sm:max-w-sm md:bottom-5"
+      className="pointer-events-none fixed right-3 bottom-20 left-3 z-[70] flex flex-col gap-2 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm md:bottom-5"
     >
       {toasts.map((toast) => {
         const icon =
           toast.variant === 'achievement' ? (
-            <Award className="h-4 w-4 shrink-0 text-[var(--green-bright)]" />
+            <Award className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           ) : toast.variant === 'success' ? (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--green-bright)]" />
           ) : toast.variant === 'warning' ? (
@@ -23,16 +23,16 @@ export function ToastContainer() {
           ) : toast.variant === 'error' ? (
             <XCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
           ) : (
-            <Info className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+            <Info className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           );
 
         return (
           <div
             key={toast.id}
-            className={`animate-toast-in pointer-events-auto flex items-start gap-3 rounded-md border px-3.5 py-3 shadow-lg ${
+            className={`bityn-modal-panel animate-toast-in pointer-events-auto flex items-start gap-3 rounded-2xl px-4 py-3 ${
               toast.variant === 'achievement'
-                ? 'border-[var(--green-active)] bg-[var(--bg-surface)]'
-                : 'border-[var(--border-default)] bg-[var(--bg-surface)]'
+                ? 'border-[var(--accent-border)]'
+                : ''
             }`}
           >
             <div className="mt-0.5">{icon}</div>
@@ -50,7 +50,7 @@ export function ToastContainer() {
                     toast.onAction?.();
                     dismissToast(toast.id);
                   }}
-                  className="mt-1.5 text-xs font-medium text-[var(--green-bright)] hover:underline"
+                  className="mt-1.5 text-xs font-semibold text-[var(--accent-text)] hover:underline"
                 >
                   {toast.actionLabel}
                 </button>
@@ -60,7 +60,7 @@ export function ToastContainer() {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
-              className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -34,12 +34,12 @@ export function StatCard({
             }
           : undefined
       }
-      className={`bityn-profile-card min-w-0 rounded-lg px-4 py-3.5 sm:px-4.5 sm:py-4 ${
-        interactive ? 'hover:border-[var(--green-bright)]/70' : ''
+      className={`bityn-surface-card min-w-0 rounded-lg px-3.5 py-3 ${
+        interactive ? 'hover:border-[var(--border-card-hover)] hover:bg-[var(--bg-hover)]' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-semibold leading-snug tracking-wide text-[var(--text-secondary)] uppercase sm:text-[11px]">
+        <span className="text-[11px] font-medium leading-snug text-[var(--text-secondary)]">
           {label}
         </span>
         {icon && (
@@ -48,17 +48,19 @@ export function StatCard({
           </span>
         )}
       </div>
-      <div className="mt-2 flex items-baseline gap-2">
+
+      <div className="mt-1.5 flex items-baseline gap-2">
         <span
-          className={`font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-[26px] ${
+          className={`font-mono text-xl font-semibold tracking-tight tabular-nums ${
             accent ? 'text-[var(--green-bright)]' : 'text-[var(--text-primary)]'
           }`}
         >
           {value}
         </span>
       </div>
+
       {sublabel && (
-        <p className="mt-1.5 text-[11px] leading-snug text-[var(--text-secondary)] sm:text-xs">
+        <p className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">
           {sublabel}
         </p>
       )}

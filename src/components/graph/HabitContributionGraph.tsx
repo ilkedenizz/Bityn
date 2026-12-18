@@ -26,7 +26,7 @@ interface HabitContributionGraphProps {
   weekStartsOn?: 0 | 1;
   todayKey: string;
   variant?: 'preview' | 'full';
-  /** Number of rolling days for preview mode (default 140 = 20 weeks) */
+  /** Number of rolling days for preview mode (default 154 = 22 weeks) */
   previewDays?: number;
   /** Called only when the user explicitly confirms completing/undoing a non-future date */
   onToggleDate?: (dateKey: string) => void;
@@ -47,7 +47,7 @@ export function HabitContributionGraph({
   weekStartsOn = 1,
   todayKey,
   variant = 'full',
-  previewDays = 140,
+  previewDays = 154,
   onToggleDate,
   onPreviewCellClick,
 }: HabitContributionGraphProps) {
@@ -56,7 +56,6 @@ export function HabitContributionGraph({
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
-  // Reset local graph view state cleanly when switching to another habit
   useEffect(() => {
     setPeriod('rolling');
     setSelectedDateKey(null);
@@ -104,7 +103,7 @@ export function HabitContributionGraph({
       : ([0, 1, 2, 3, 4, 5, 6] as const);
 
   const labelRowIndices = new Set([1, 3, 5]);
-  const cellSize = variant === 'preview' ? 10 : 11;
+  const cellSize = 11;
   const cellGap = 3;
   const pitch = cellSize + cellGap;
 
@@ -138,7 +137,6 @@ export function HabitContributionGraph({
       onPreviewCellClick?.();
       return;
     }
-    // Select the day for explicit inspection & action instead of mutating silently on click
     setSelectedDateKey((prev) => (prev === day.date ? null : day.date));
   };
 
@@ -160,7 +158,7 @@ export function HabitContributionGraph({
           left: `${Math.min(Math.max(tooltip.x, 120), window.innerWidth - 120)}px`,
           top: `${Math.max(tooltip.y - 10, 16)}px`,
         }}
-        className="pointer-events-none fixed z-[60] -translate-x-1/2 -translate-y-full rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs shadow-xl"
+        className="pointer-events-none fixed z-[60] -translate-x-1/2 -translate-y-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-2 text-xs shadow-xl"
       >
         <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)] whitespace-nowrap">
           <span
@@ -173,117 +171,105 @@ export function HabitContributionGraph({
           {formatReadableDate(day.date)}
         </div>
         {day.completed && (
-          <div className="mt-1 font-mono text-[10px] text-[var(--text-secondary)] whitespace-nowrap">
-            7d momentum: {day.rolling7Count}/7 · Level {day.level}
+          <div className="mt-1 font-mono text-[10px] text-[var(--text-muted)] whitespace-nowrap">
+            7d rhythm: {day.rolling7Count}/7 · Level {day.level}
           </div>
         )}
       </div>
     );
   };
 
+  /* Wall-to-wall responsive preview matrix — fills 100% of card width with crisp square cells */
   if (variant === 'preview') {
+    const weekCount = Math.max(grid.weeks.length, 1);
     return (
-      <div className="relative">
-        <div className="overflow-x-auto pb-1">
-          <div className="inline-block min-w-max">
-            {/* Compact month labels */}
-            <div
-              className="relative mb-1 h-3.5"
-              style={{ width: `${grid.weeks.length * pitch - cellGap}px` }}
+      <div className="relative min-w-0">
+        {/* Month Labels positioned proportionally across card width */}
+        <div className="relative mb-1.5 h-3.5 w-full">
+          {grid.monthLabels.map((m) => (
+            <span
+              key={`${m.weekIndex}-${m.label}`}
+              className="absolute top-0 text-[10px] font-medium leading-none text-[var(--text-muted)] select-none whitespace-nowrap"
+              style={{ left: `${(m.weekIndex / weekCount) * 100}%` }}
             >
-              {grid.monthLabels.map((m) => (
-                <span
-                  key={`${m.weekIndex}-${m.label}`}
-                  className="absolute top-0 text-[10px] leading-none text-[var(--text-muted)] select-none whitespace-nowrap"
-                  style={{ left: `${m.weekIndex * pitch}px` }}
-                >
-                  {m.label}
-                </span>
-              ))}
-            </div>
-
-            {/* 7-row compact matrix */}
-            <div
-              className="flex"
-              style={{ gap: `${cellGap}px` }}
-              role="grid"
-              aria-label={`${habit.name} recent contribution graph`}
-            >
-              {grid.weeks.map((week, wIdx) => (
-                <div
-                  key={wIdx}
-                  className="flex flex-col"
-                  style={{ gap: `${cellGap}px` }}
-                  role="row"
-                >
-                  {week.map((day) => {
-                    if (!day.isInRange) {
-                      return (
-                        <div
-                          key={day.date}
-                          style={{ width: cellSize, height: cellSize }}
-                          className="opacity-0 pointer-events-none"
-                          aria-hidden="true"
-                        />
-                      );
-                    }
-
-                    const bg = scale[day.level];
-                    return (
-                      <button
-                        key={day.date}
-                        type="button"
-                        disabled={day.isFuture}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCellClick(day);
-                        }}
-                        onMouseEnter={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setTooltip({
-                            day,
-                            x: rect.left + rect.width / 2,
-                            y: rect.top,
-                          });
-                        }}
-                        onMouseLeave={() => setTooltip(null)}
-                        onFocus={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setTooltip({
-                            day,
-                            x: rect.left + rect.width / 2,
-                            y: rect.top,
-                          });
-                        }}
-                        onBlur={() => setTooltip(null)}
-                        aria-label={`${habit.name} on ${formatReadableDate(day.date)}: ${
-                          day.isFuture
-                            ? 'future date'
-                            : day.completed
-                              ? 'completed'
-                              : 'not completed'
-                        }`}
-                        style={{
-                          width: cellSize,
-                          height: cellSize,
-                          backgroundColor: bg,
-                          boxShadow: day.isToday
-                            ? `inset 0 0 0 1px ${habit.color}`
-                            : 'inset 0 0 0 1px var(--cell-outline)',
-                        }}
-                        className={`rounded-[2px] transition-transform duration-100 ${
-                          day.isFuture
-                            ? 'cursor-not-allowed opacity-35'
-                            : 'hover:scale-125 focus-visible:scale-125'
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
+              {m.label}
+            </span>
+          ))}
         </div>
+
+        {/* Full-width 7-row responsive grid */}
+        <div
+          className="grid w-full gap-[3px]"
+          style={{ gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))` }}
+          role="grid"
+          aria-label={`${habit.name} recent contribution graph`}
+        >
+          {grid.weeks.map((week, wIdx) => (
+            <div key={wIdx} className="flex flex-col gap-[3px]" role="row">
+              {week.map((day) => {
+                if (!day.isInRange) {
+                  return (
+                    <div
+                      key={day.date}
+                      className="aspect-square w-full opacity-0 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                  );
+                }
+
+                const bg = scale[day.level];
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    disabled={day.isFuture}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCellClick(day);
+                    }}
+                    onMouseEnter={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setTooltip({
+                        day,
+                        x: rect.left + rect.width / 2,
+                        y: rect.top,
+                      });
+                    }}
+                    onMouseLeave={() => setTooltip(null)}
+                    onFocus={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setTooltip({
+                        day,
+                        x: rect.left + rect.width / 2,
+                        y: rect.top,
+                      });
+                    }}
+                    onBlur={() => setTooltip(null)}
+                    aria-label={`${habit.name} on ${formatReadableDate(day.date)}: ${
+                      day.isFuture
+                        ? 'future date'
+                        : day.completed
+                          ? 'completed'
+                          : 'not completed'
+                    }`}
+                    style={{
+                      backgroundColor: bg,
+                      boxShadow: day.isToday
+                        ? `inset 0 0 0 1.5px ${habit.color}`
+                        : 'inset 0 0 0 1px var(--cell-outline)',
+                    }}
+                    className={`aspect-square w-full rounded-[3.5px] transition-transform duration-100 ${
+                      day.isFuture
+                        ? 'cursor-not-allowed opacity-35'
+                        : 'hover:scale-115 focus-visible:scale-115'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
         {renderTooltip()}
       </div>
     );
@@ -307,26 +293,25 @@ export function HabitContributionGraph({
   })}`;
 
   return (
-    <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)]">
+    <div className="min-w-0">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-muted)] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
         <div>
-          <h3 className="text-xs font-semibold text-[var(--text-primary)]">{heading}</h3>
-          <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{heading}</h3>
+          <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
             {rangeSubtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Step backward / forward in years */}
-          <div className="flex items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+          <div className="flex items-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
             <button
               type="button"
               onClick={handlePrevYear}
               disabled={!canGoPrevYear}
               aria-label="Previous year"
               title="Previous year"
-              className="p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+              className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
@@ -336,14 +321,14 @@ export function HabitContributionGraph({
               disabled={!canGoNextYear}
               aria-label="Next year"
               title={period === currentYear ? 'Switch to rolling 365d' : 'Next year'}
-              className="border-l border-[var(--border-muted)] p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+              className="border-l border-[var(--border-muted)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <div
-            className="flex flex-wrap items-center gap-1"
+            className="bityn-segmented flex flex-wrap items-center gap-0.5 rounded-xl p-0.5"
             role="group"
             aria-label="Select habit graph year"
           >
@@ -353,10 +338,10 @@ export function HabitContributionGraph({
                 setPeriod('rolling');
                 setSelectedDateKey(null);
               }}
-              className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
+              className={`rounded-lg px-2.5 py-1 font-mono text-xs ${
                 period === 'rolling'
-                  ? 'font-semibold text-[#0D1117]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                  ? 'font-semibold text-[#11131C]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
               style={period === 'rolling' ? { backgroundColor: habit.color } : undefined}
             >
@@ -370,10 +355,10 @@ export function HabitContributionGraph({
                   setPeriod(yr);
                   setSelectedDateKey(null);
                 }}
-                className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
+                className={`rounded-lg px-2.5 py-1 font-mono text-xs ${
                   period === yr
-                    ? 'font-semibold text-[#0D1117]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                    ? 'font-semibold text-[#11131C]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 style={period === yr ? { backgroundColor: habit.color } : undefined}
               >
@@ -385,7 +370,7 @@ export function HabitContributionGraph({
       </div>
 
       {/* Scrollable 52-54 week matrix */}
-      <div className="px-4 pt-3.5 pb-3">
+      <div className="pt-1 pb-1">
         <div className="overflow-x-auto pb-1">
           <div className="inline-block min-w-max">
             <div className="mb-1.5 flex items-center pl-[30px]">
@@ -396,7 +381,7 @@ export function HabitContributionGraph({
                 {grid.monthLabels.map((m) => (
                   <span
                     key={`${m.weekIndex}-${m.label}`}
-                    className="absolute top-0 text-[11px] leading-none text-[var(--text-secondary)] select-none whitespace-nowrap"
+                    className="absolute top-0 text-[11px] font-medium leading-none text-[var(--text-muted)] select-none whitespace-nowrap"
                     style={{ left: `${m.weekIndex * pitch}px` }}
                   >
                     {m.label}
@@ -414,7 +399,7 @@ export function HabitContributionGraph({
                   <div
                     key={wd}
                     style={{ height: cellSize }}
-                    className="flex items-center text-[10px] leading-none text-[var(--text-secondary)] select-none"
+                    className="flex items-center text-[10px] leading-none text-[var(--text-muted)] select-none"
                   >
                     {labelRowIndices.has(rowIdx) ? WEEKDAY_LABELS[wd].short : ''}
                   </div>
@@ -486,12 +471,12 @@ export function HabitContributionGraph({
                             height: cellSize,
                             backgroundColor: bg,
                             boxShadow: isSelected
-                              ? '0 0 0 1.5px var(--text-primary)'
+                              ? '0 0 0 1.5px var(--accent-primary)'
                               : day.isToday
                                 ? 'inset 0 0 0 1.5px var(--text-primary)'
                                 : 'inset 0 0 0 1px var(--cell-outline)',
                           }}
-                          className={`rounded-[2px] transition-transform duration-100 ${
+                          className={`rounded-[3px] transition-transform duration-100 ${
                             day.isFuture
                               ? 'cursor-not-allowed opacity-35'
                               : 'hover:scale-125 focus-visible:scale-125'
@@ -506,22 +491,22 @@ export function HabitContributionGraph({
           </div>
         </div>
 
-        {/* Inline Selected Day Inspector (prevents accidental 1-click historical edits) */}
+        {/* Inline Selected Day Inspector */}
         {selectedDay && onToggleDate && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-3.5 py-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Calendar className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              <Calendar className="h-3.5 w-3.5 text-[var(--accent-text)]" />
               <span className="font-semibold text-[var(--text-primary)]">
                 {formatReadableDate(selectedDay.date)}
               </span>
-              <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
                 ({selectedDay.date})
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
                   selectedDay.completed
-                    ? 'bg-[var(--green-primary)]/20 text-[var(--green-bright)]'
-                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                    ? 'bg-[var(--green-soft)] text-[var(--green-bright)]'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                 }`}
               >
                 {selectedDay.completed ? 'Completed' : 'Not completed'}
@@ -536,7 +521,7 @@ export function HabitContributionGraph({
 
             <div className="flex items-center gap-2">
               {selectedDay.date < habitCreatedDate && !selectedDay.completed ? (
-                <span className="rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-muted)]">
+                <span className="rounded-lg border border-[var(--border-muted)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-muted)]">
                   Locked before creation
                 </span>
               ) : (
@@ -545,12 +530,12 @@ export function HabitContributionGraph({
                   onClick={() => onToggleDate(selectedDay.date)}
                   style={
                     !selectedDay.completed
-                      ? { backgroundColor: habit.color, color: '#0D1117' }
+                      ? { backgroundColor: habit.color, color: '#11131C' }
                       : undefined
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
                     selectedDay.completed
-                      ? 'border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--danger)]/60 hover:text-[var(--danger)]'
+                      ? 'border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--danger)]/60 hover:text-[var(--danger)]'
                       : 'hover:opacity-90'
                   }`}
                 >
@@ -571,7 +556,7 @@ export function HabitContributionGraph({
                 type="button"
                 onClick={() => setSelectedDateKey(null)}
                 aria-label="Close selected day bar"
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -580,14 +565,14 @@ export function HabitContributionGraph({
         )}
 
         {/* Legend */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
-          <span>Click any past or today cell to inspect and log or undo. Future dates are locked.</span>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <span>Click any past or today cell to inspect and log or undo.</span>
           <div className="flex items-center gap-1.5">
             <span>Less</span>
             {scale.map((hex, i) => (
               <span
                 key={i}
-                className="inline-block h-[11px] w-[11px] rounded-[2px]"
+                className="inline-block h-[11px] w-[11px] rounded-[3px]"
                 style={{
                   backgroundColor: hex,
                   boxShadow: 'inset 0 0 0 1px var(--cell-outline)',

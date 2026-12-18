@@ -47,19 +47,19 @@ const THEMES: Array<{
 }> = [
   {
     id: 'dark',
-    label: 'Dark',
-    description: 'Deep black canvas with high-contrast dark surfaces',
-    previewBg: '#090C10',
-    previewCard: '#131820',
-    previewBorder: '#363F4C',
+    label: 'Dark — Midnight Slate',
+    description: 'Soft deep slate-charcoal surfaces with indigo-violet & mint accents',
+    previewBg: '#11131C',
+    previewCard: '#1A1E2D',
+    previewBorder: '#293048',
   },
   {
     id: 'light',
-    label: 'Light',
-    description: 'Clean light canvas with crisp white cards and dark text',
-    previewBg: '#F2F4F7',
-    previewCard: '#FFFFFF',
-    previewBorder: '#C2CBD6',
+    label: 'Light — Warm Studio',
+    description: 'Airy warm alabaster canvas with porcelain cards and soft indigo accents',
+    previewBg: '#F6F4EF',
+    previewCard: '#FDFCFA',
+    previewBorder: '#E3DED4',
   },
 ];
 
@@ -232,10 +232,10 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="max-w-4xl space-y-6">
       {/* Header & Section Jump Links */}
       <div className="border-b border-[var(--border-muted)] pb-5">
-        <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Settings
         </h1>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
@@ -256,7 +256,7 @@ export function SettingsPage() {
             <a
               key={link.href}
               href={link.href}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
             >
               {link.label}
             </a>
@@ -265,7 +265,7 @@ export function SettingsPage() {
       </div>
 
       {/* Profile Settings */}
-      <section id="settings-profile" className="bityn-surface-card scroll-mt-16 rounded-md">
+      <section id="settings-profile" className="bityn-surface-card scroll-mt-16 rounded-2xl">
         <div className="flex items-center gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
           <User className="h-4 w-4 text-[var(--text-secondary)]" />
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">Profile</h2>
@@ -339,7 +339,7 @@ export function SettingsPage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              className="rounded-md bg-[var(--green-primary)] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)]"
+              className="bityn-btn-primary rounded-xl px-4 py-2 text-xs font-semibold"
             >
               Save profile
             </button>
@@ -348,7 +348,7 @@ export function SettingsPage() {
       </section>
 
       {/* Theme & Contribution Graph Colors */}
-      <section id="settings-appearance" className="bityn-surface-card scroll-mt-16 rounded-md">
+      <section id="settings-appearance" className="bityn-surface-card scroll-mt-16 rounded-2xl">
         <div className="flex items-center gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
           <Palette className="h-4 w-4 text-[var(--text-secondary)]" />
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -374,14 +374,14 @@ export function SettingsPage() {
                     type="button"
                     onClick={() => updatePreferences({ theme: t.id })}
                     aria-pressed={selected}
-                    className={`flex items-start gap-3 rounded-lg border p-3.5 text-left transition-all ${
+                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-left ${
                       selected
-                        ? 'border-[var(--green-bright)] bg-[var(--green-primary)]/10 shadow-xs'
-                        : 'border-[var(--border-card)] bg-[var(--bg-canvas)] hover:border-[var(--border-card-hover)]'
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                        : 'border-[var(--border-card)] bg-[var(--bg-surface-subtle)] hover:border-[var(--border-card-hover)]'
                     }`}
                   >
                     <span
-                      className="mt-0.5 flex h-9 w-11 shrink-0 flex-col justify-between rounded-md border p-1.5"
+                      className="mt-0.5 flex h-9 w-11 shrink-0 flex-col justify-between rounded-lg border p-1.5"
                       style={{
                         backgroundColor: t.previewBg,
                         borderColor: t.previewBorder,
@@ -396,24 +396,21 @@ export function SettingsPage() {
                         }}
                       />
                       <span className="flex items-center gap-1">
-                        <span className="h-1.5 w-3 rounded-full bg-[#39D353]" />
-                        <span
-                          className="h-1.5 w-4 rounded-full"
-                          style={{ backgroundColor: t.previewBorder }}
-                        />
+                        <span className="h-1.5 w-3 rounded-full bg-[#7B6EF6]" />
+                        <span className="h-1.5 w-2.5 rounded-full bg-[#34D399]" />
                       </span>
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-primary)]">
                         <span className="inline-flex items-center gap-1.5">
                           {t.id === 'dark' ? (
-                            <Moon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                            <Moon className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                           ) : (
-                            <Sun className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                            <Sun className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                           )}
                           {t.label}
                         </span>
-                        {selected && <Check className="h-3.5 w-3.5 text-[var(--green-bright)]" />}
+                        {selected && <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
                       </div>
                       <p className="mt-1 text-[11px] leading-snug text-[var(--text-secondary)]">
                         {t.description}
@@ -480,7 +477,7 @@ export function SettingsPage() {
       </section>
 
       {/* Preferences */}
-      <section className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+      <section className="bityn-surface-card rounded-2xl">
         <div className="flex items-center gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
           <Sliders className="h-4 w-4 text-[var(--text-secondary)]" />
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">Preferences</h2>
@@ -552,7 +549,7 @@ export function SettingsPage() {
       </section>
 
       {/* Reminders & Notifications */}
-      <section id="settings-reminders" className="bityn-surface-card scroll-mt-16 rounded-md">
+      <section id="settings-reminders" className="bityn-surface-card scroll-mt-16 rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -846,7 +843,7 @@ export function SettingsPage() {
       </section>
 
       {/* Data Integrity Inspector (non-destructive audit) */}
-      <section className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
+      <section className="bityn-surface-card rounded-2xl">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             {anomalies.length === 0 ? (
@@ -917,7 +914,7 @@ export function SettingsPage() {
       </section>
 
       {/* Data Management: JSON Backup, Import (Merge/Replace), & CSV Exports */}
-      <section id="settings-data" className="bityn-surface-card scroll-mt-16 rounded-md">
+      <section id="settings-data" className="bityn-surface-card scroll-mt-16 rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-muted)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -969,7 +966,7 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={handleExport}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--green-primary)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)]"
+                className="bityn-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export backup (JSON)
@@ -1047,7 +1044,7 @@ export function SettingsPage() {
       {/* Dedicated Danger Zone Card (visually separated from routine data operations) */}
       <section
         id="settings-danger"
-        className="scroll-mt-16 rounded-md border border-[var(--danger)]/45 bg-[var(--bg-surface)]"
+        className="scroll-mt-16 rounded-lg border border-[var(--danger)]/45 bg-[var(--bg-surface)]"
       >
         <div className="flex items-center gap-2 border-b border-[var(--danger)]/25 bg-[var(--danger-bg)]/45 px-5 py-3">
           <AlertTriangle className="h-4 w-4 text-[var(--danger)]" />

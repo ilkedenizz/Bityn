@@ -51,7 +51,6 @@ export function ActivityPage() {
     [state.habits],
   );
 
-  // Group all completions by date descending for chronological commit log
   const groupedTimeline = useMemo(() => {
     const filtered = filterHabitId
       ? state.completions.filter((c) => c.habitId === filterHabitId)
@@ -75,27 +74,26 @@ export function ActivityPage() {
   ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-muted)] pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-muted)] pb-5">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Activity
           </h1>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Inspect your 365-day contribution heatmap, filter by habit, and audit daily logs.
+            365-day contribution heatmap and chronological habit commit stream.
           </p>
         </div>
 
-        {/* Habit filter & Calendar shortcut */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Filter className="h-3.5 w-3.5 text-[var(--text-muted)]" />
             <select
               aria-label="Filter contribution graph by habit"
               value={filterHabitId}
               onChange={(e) => setFilterHabitId(e.target.value)}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--green-bright)] focus:outline-none"
+              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             >
               <option value="">All habits ({activeHabits.length})</option>
               {activeHabits.map((h) => (
@@ -108,18 +106,18 @@ export function ActivityPage() {
           <button
             type="button"
             onClick={() => setActiveSection('calendar')}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+            className="bityn-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium"
           >
-            <CalendarDays className="h-3.5 w-3.5 text-[var(--green-bright)]" />
+            <CalendarDays className="h-3.5 w-3.5 text-[var(--accent-text)]" />
             Monthly Calendar
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Main Contribution Graph: Combined overview or selected habit's independent color graph */}
+      {/* Signature 365-Day Contribution Graph */}
       {selectedFilterHabit ? (
-        <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="bityn-surface-card space-y-3 rounded-lg p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-muted)] pb-3">
             <div className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 rounded-full"
@@ -128,7 +126,7 @@ export function ActivityPage() {
               <span className="text-sm font-semibold text-[var(--text-primary)]">
                 {selectedFilterHabit.name}
               </span>
-              <span className="font-mono text-xs text-[var(--text-secondary)]">
+              <span className="font-mono text-xs text-[var(--text-muted)]">
                 · Individual tracker
               </span>
             </div>
@@ -137,7 +135,7 @@ export function ActivityPage() {
               onClick={() => openHabitDetail(selectedFilterHabit.id)}
               className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
             >
-              Open full details
+              Open full analytics
             </button>
           </div>
           <HabitContributionGraph
@@ -166,18 +164,18 @@ export function ActivityPage() {
         />
       )}
 
-      {/* Two-column layout: Selected Day Inspector + Chronological Log */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        {/* Selected Day Inspector (2 cols) */}
-        <section className="min-w-0 lg:col-span-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
-          <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-4 py-3.5">
+      {/* Split Workspace: Sticky Day Inspector (4 cols) + Borderless Commit Stream (8 cols) */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Selected Day Inspector */}
+        <section className="bityn-surface-card h-fit min-w-0 rounded-2xl lg:col-span-4">
+          <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-4 py-3">
             <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[var(--green-bright)]" />
+              <Calendar className="h-4 w-4 text-[var(--text-secondary)]" />
               <div>
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                <h2 className="text-xs font-semibold text-[var(--text-primary)]">
                   {formatReadableDate(selectedDate)}
                 </h2>
-                <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+                <p className="font-mono text-[10.5px] text-[var(--text-muted)]">
                   {selectedDate}
                   {selectedDate === todayKey ? ' · Today' : ''} · {selectedDayCompletedCount}{' '}
                   completed
@@ -190,19 +188,19 @@ export function ActivityPage() {
                 onClick={() => setSelectedDate(todayKey)}
                 className="rounded border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                Jump to today
+                Today
               </button>
             )}
           </div>
 
-          <div className="p-4">
+          <div className="p-3">
             {isSelectedFuture ? (
-              <div className="flex items-start gap-2.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5 text-xs text-[var(--text-secondary)]">
+              <div className="flex items-start gap-2.5 p-2 text-xs text-[var(--text-secondary)]">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
                 <div>
                   <p className="font-medium text-[var(--text-primary)]">Future date</p>
-                  <p className="mt-0.5">
-                    Completions cannot be recorded in advance. Select today or any past date.
+                  <p className="mt-0.5 text-[11px]">
+                    Completions cannot be recorded in advance.
                   </p>
                 </div>
               </div>
@@ -215,14 +213,14 @@ export function ActivityPage() {
                   <button
                     type="button"
                     onClick={openQuickAddModal}
-                    className="rounded-md bg-[var(--green-primary)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--green-active)]"
+                    className="bityn-btn-primary rounded-md px-3 py-1.5 text-xs font-medium"
                   >
                     New habit
                   </button>
                 }
               />
             ) : (
-              <div className="divide-y divide-[var(--border-muted)] rounded-md border border-[var(--border-default)]">
+              <div className="divide-y divide-[var(--border-muted)]">
                 {activeHabits.map((habit) => {
                   const completed = isHabitCompletedOnDate(habit.id, selectedDate);
                   const createdDate = toLocalDateKey(habit.createdAt);
@@ -231,9 +229,9 @@ export function ActivityPage() {
                   return (
                     <div
                       key={habit.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-[var(--bg-hover)]"
+                      className="flex items-center justify-between gap-2 px-1 py-2"
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
                           className="h-2 w-2 shrink-0 rounded-full"
                           style={{ backgroundColor: habit.color }}
@@ -242,7 +240,7 @@ export function ActivityPage() {
                           <p className="truncate text-xs font-medium text-[var(--text-primary)]">
                             {habit.name}
                           </p>
-                          <p className="text-[10px] text-[var(--text-secondary)]">
+                          <p className="text-[10px] text-[var(--text-muted)]">
                             {beforeCreation && !completed
                               ? `Created ${createdDate}`
                               : `${describeSchedule(habit)}${!scheduled && !completed ? ' · Off-schedule' : ''}`}
@@ -253,7 +251,7 @@ export function ActivityPage() {
                       {beforeCreation && !completed ? (
                         <span
                           title={`Cannot log before habit creation (${createdDate})`}
-                          className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-muted)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-[10px] text-[var(--text-muted)]"
+                          className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-[var(--text-muted)]"
                         >
                           <Lock className="h-3 w-3" />
                           Locked
@@ -262,10 +260,10 @@ export function ActivityPage() {
                         <button
                           type="button"
                           onClick={() => toggleCompletion(habit.id, selectedDate)}
-                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${
                             completed
-                              ? 'border-[var(--green-active)] bg-[var(--green-primary)]/20 text-[var(--green-bright)] hover:bg-[var(--bg-elevated)]'
-                              : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-active)]'
+                              ? 'border-[var(--green-active)]/60 bg-[var(--green-primary)]/14 text-[var(--green-bright)] hover:bg-[var(--bg-elevated)]'
+                              : 'border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-card-hover)]'
                           }`}
                         >
                           {completed ? (
@@ -289,71 +287,69 @@ export function ActivityPage() {
           </div>
         </section>
 
-        {/* Commit-style chronological log (3 cols) */}
-        <section className="min-w-0 lg:col-span-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
-          <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-4 py-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-              <GitCommitHorizontal className="h-4 w-4 text-[var(--text-secondary)]" />
+        {/* Borderless GitHub-Style Contribution Timeline Stream */}
+        <section className="min-w-0 lg:col-span-8">
+          <div className="mb-4 flex items-center justify-between border-b border-[var(--border-muted)] pb-2.5">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <GitCommitHorizontal className="h-4 w-4 text-[var(--text-muted)]" />
               Contribution log
             </h2>
-            <span className="font-mono text-xs text-[var(--text-secondary)]">
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
               {groupedTimeline.length} recent{' '}
               {groupedTimeline.length === 1 ? 'day' : 'days'}
             </span>
           </div>
 
-          <div className="p-4">
-            {groupedTimeline.length === 0 ? (
-              <EmptyState
-                icon={<GitCommitHorizontal className="h-5 w-5" />}
-                title="No recorded activity yet"
-                description="Once you complete habits, your verified daily commit timeline will appear here."
-              />
-            ) : (
-              <div className="relative space-y-5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-[var(--border-default)]">
-                {groupedTimeline.map(([dateKey, items]) => (
-                  <div key={dateKey} className="relative">
-                    <span
-                      className="absolute top-1.5 -left-[15px] h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] bg-[var(--green-bright)]"
-                      aria-hidden="true"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDate(dateKey)}
-                        className="text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--green-bright)] hover:underline"
-                      >
-                        {formatReadableDate(dateKey)}
-                      </button>
-                      <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                        {items.length} {items.length === 1 ? 'completion' : 'completions'}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {items.map((record) => {
-                        const habit = habitMap.get(record.habitId);
-                        if (!habit) return null;
-                        return (
-                          <button
-                            key={record.id}
-                            type="button"
-                            onClick={() => openHabitDetail(habit.id)}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
-                          >
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: habit.color }}
-                            />
-                            {habit.name}
-                          </button>
-                        );
-                      })}
-                    </div>
+          {groupedTimeline.length === 0 ? (
+            <EmptyState
+              icon={<GitCommitHorizontal className="h-5 w-5" />}
+              title="No recorded activity yet"
+              description="Once you complete habits, your verified daily commit timeline will appear here."
+            />
+          ) : (
+            <div className="relative space-y-5 pl-5 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-[var(--border-default)]">
+              {groupedTimeline.map(([dateKey, items]) => (
+                <div key={dateKey} className="relative">
+                  <span
+                    className="absolute top-1.5 -left-[19px] h-2 w-2 rounded-full bg-[var(--green-bright)]"
+                    aria-hidden="true"
+                  />
+                  <div className="flex items-baseline justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate(dateKey)}
+                      className="text-xs font-semibold text-[var(--text-primary)] hover:underline"
+                    >
+                      {formatReadableDate(dateKey)}
+                    </button>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {items.length} {items.length === 1 ? 'completion' : 'completions'}
+                    </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {items.map((record) => {
+                      const habit = habitMap.get(record.habitId);
+                      if (!habit) return null;
+                      return (
+                        <button
+                          key={record.id}
+                          type="button"
+                          onClick={() => openHabitDetail(habit.id)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-card-hover)] hover:bg-[var(--bg-hover)]"
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: habit.color }}
+                          />
+                          {habit.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>

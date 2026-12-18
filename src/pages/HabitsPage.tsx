@@ -1,10 +1,20 @@
 import { useMemo, useState } from 'react';
-import { CheckSquare, LayoutGrid, List, Plus, Search } from 'lucide-react';
+import {
+  Check,
+  CheckSquare,
+  Flame,
+  LayoutGrid,
+  List,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import type { Habit, ScheduleType } from '../domain/types';
 import { useApp } from '../context/AppContext';
 import { calculateHabitStats } from '../utils/analytics';
-import { isHabitScheduledOnDate } from '../utils/dates';
-import { HabitRow } from '../components/habits/HabitRow';
+import { describeSchedule, isHabitScheduledOnDate } from '../utils/dates';
+import { formatStreakUnit } from '../utils/streaks';
 import { HabitTrackerCard } from '../components/habits/HabitTrackerCard';
 import { HabitModal } from '../components/habits/HabitModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -69,44 +79,44 @@ export function HabitsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-muted)] pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-muted)] pb-5">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Habits
           </h1>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Manage schedules, colors, and independent contribution trackers for every habit.
+            Manage schedules, colors, and independent contribution trackers.
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[var(--green-primary)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)]"
+          className="bityn-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
         >
           <Plus className="h-3.5 w-3.5" />
           New habit
         </button>
-      </div>
+      </header>
 
-      {/* Filter & View Mode Bar */}
+      {/* Filter & View Mode Toolbar */}
       {activeHabits.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <div className="relative min-w-[220px] max-w-sm flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter habits..."
               aria-label="Filter habits"
-              className="w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] py-1.5 pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--green-bright)] focus:outline-none"
+              className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] py-2 pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-0.5"
+              className="bityn-segmented flex items-center gap-0.5 rounded-xl p-0.5"
               role="group"
               aria-label="Filter by schedule"
             >
@@ -122,9 +132,9 @@ export function HabitsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setScheduleFilter(tab.id)}
-                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                     scheduleFilter === tab.id
-                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -134,7 +144,7 @@ export function HabitsPage() {
             </div>
 
             <div
-              className="flex items-center gap-0.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-0.5"
+              className="bityn-segmented flex items-center gap-0.5 rounded-xl p-0.5"
               role="group"
               aria-label="Switch habit view mode"
             >
@@ -143,9 +153,9 @@ export function HabitsPage() {
                 onClick={() => setViewMode('cards')}
                 aria-pressed={viewMode === 'cards'}
                 title="Tracker cards view"
-                className={`rounded p-1.5 transition-colors ${
+                className={`rounded-lg p-1.5 ${
                   viewMode === 'cards'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -155,10 +165,10 @@ export function HabitsPage() {
                 type="button"
                 onClick={() => setViewMode('list')}
                 aria-pressed={viewMode === 'list'}
-                title="Compact list view"
-                className={`rounded p-1.5 transition-colors ${
+                title="Table view"
+                className={`rounded-lg p-1.5 ${
                   viewMode === 'list'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -179,7 +189,7 @@ export function HabitsPage() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--green-primary)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--green-active)]"
+              className="bityn-btn-primary inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium"
             >
               <Plus className="h-3.5 w-3.5" />
               Create your first habit
@@ -205,7 +215,7 @@ export function HabitsPage() {
           }
         />
       ) : viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {filteredHabits.map((habit) => (
             <HabitTrackerCard
               key={habit.id}
@@ -225,31 +235,138 @@ export function HabitsPage() {
           ))}
         </div>
       ) : (
-        <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)]">
-          <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-4 py-2.5 text-[11px] font-medium text-[var(--text-secondary)]">
-            <span>
-              Showing{' '}
-              <span className="font-mono text-[var(--text-primary)]">
-                {filteredHabits.length}
-              </span>{' '}
-              {filteredHabits.length === 1 ? 'habit' : 'habits'}
-            </span>
-            <span className="font-mono">Today · {todayKey}</span>
-          </div>
-          <div>
-            {filteredHabits.map((habit) => (
-              <HabitRow
-                key={habit.id}
-                habit={habit}
-                stats={statsMap.get(habit.id)!}
-                completedToday={isHabitCompletedOnDate(habit.id, todayKey)}
-                onToggleToday={() => toggleCompletion(habit.id, todayKey)}
-                onEdit={() => handleOpenEdit(habit)}
-                onDelete={() => setDeletingHabit(habit)}
-                onViewHistory={() => openHabitDetail(habit.id)}
-                compact={state.preferences.compactMode}
-              />
-            ))}
+        /* Structured Studio Table View */
+        <div className="bityn-surface-card overflow-hidden rounded-2xl">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-muted)] bg-[var(--bg-surface-subtle)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <th className="w-12 px-4 py-3">Today</th>
+                  <th className="px-3 py-3">Habit</th>
+                  <th className="px-3 py-3">Schedule</th>
+                  <th className="px-3 py-3 text-right">Streak</th>
+                  <th className="px-3 py-3 text-right">30d</th>
+                  <th className="px-3 py-3 text-right">Logs</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {filteredHabits.map((habit) => {
+                  const stats = statsMap.get(habit.id)!;
+                  const completed = isHabitCompletedOnDate(habit.id, todayKey);
+                  return (
+                    <tr
+                      key={habit.id}
+                      onClick={() => openHabitDetail(habit.id)}
+                      className="cursor-pointer hover:bg-[var(--bg-hover)]"
+                    >
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => toggleCompletion(habit.id, todayKey)}
+                          aria-pressed={completed}
+                          aria-label={
+                            completed
+                              ? `Undo completion for ${habit.name}`
+                              : `Mark ${habit.name} as completed`
+                          }
+                          style={
+                            completed
+                              ? {
+                                  backgroundColor: 'var(--green-primary)',
+                                  borderColor: 'var(--green-primary)',
+                                  color: '#FFFFFF',
+                                }
+                              : {
+                                  borderColor: habit.color,
+                                  backgroundColor: `${habit.color}12`,
+                                }
+                          }
+                          className="flex h-5 w-5 items-center justify-center rounded-full border-[1.75px]"
+                        >
+                          {completed && <Check className="h-3 w-3 stroke-[3]" />}
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: habit.color }}
+                          />
+                          <div className="min-w-0">
+                            <p
+                              className={`truncate font-medium ${
+                                completed
+                                  ? 'text-[var(--text-secondary)] line-through'
+                                  : 'text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {habit.name}
+                            </p>
+                            {habit.description && (
+                              <p className="max-w-xs truncate text-[11px] text-[var(--text-muted)]">
+                                {habit.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                        {describeSchedule(habit)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-primary)]">
+                        <span className="inline-flex items-center gap-1">
+                          <Flame
+                            className="h-3 w-3"
+                            style={{
+                              color:
+                                stats.streak.current > 0
+                                  ? habit.color
+                                  : 'var(--text-muted)',
+                            }}
+                          />
+                          {stats.streak.current}{' '}
+                          <span className="text-[var(--text-muted)]">
+                            {formatStreakUnit(stats.streak.current, stats.streak.unit)}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        {stats.last30DaysRate}%
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                        {stats.totalCompletions}
+                      </td>
+                      <td
+                        className="px-4 py-2.5 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(habit)}
+                            aria-label={`Edit ${habit.name}`}
+                            title="Edit habit"
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingHabit(habit)}
+                            aria-label={`Delete ${habit.name}`}
+                            title="Delete habit"
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

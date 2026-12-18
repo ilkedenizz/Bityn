@@ -95,9 +95,9 @@ export function ContributionGraph({
   })}`;
 
   return (
-    <div className="bityn-surface-card rounded-lg">
+    <div className="bityn-surface-card rounded-2xl">
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-muted)] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-muted)] px-5 py-3.5">
         <div>
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             {title ?? periodHeading}
@@ -112,17 +112,17 @@ export function ContributionGraph({
 
         {showYearSelector && (
           <div
-            className="flex flex-wrap items-center gap-1"
+            className="bityn-segmented flex flex-wrap items-center gap-0.5 rounded-xl p-0.5"
             role="group"
             aria-label="Contribution graph timeframe"
           >
             <button
               type="button"
               onClick={() => setPeriod('rolling')}
-              className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
+              className={`rounded-lg px-2.5 py-1 font-mono text-xs ${
                 period === 'rolling'
-                  ? 'bg-[var(--green-primary)] font-medium text-white'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--accent-primary)] font-medium text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               365d
@@ -132,10 +132,10 @@ export function ContributionGraph({
                 key={yr}
                 type="button"
                 onClick={() => setPeriod(yr)}
-                className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
+                className={`rounded-lg px-2.5 py-1 font-mono text-xs ${
                   period === yr
-                    ? 'bg-[var(--green-primary)] font-medium text-white'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--accent-primary)] font-medium text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {yr}
@@ -146,7 +146,7 @@ export function ContributionGraph({
       </div>
 
       {/* Scrollable matrix container */}
-      <div className="relative px-4 pt-3.5 pb-3">
+      <div className="relative px-5 pt-4 pb-3.5">
         <div className="overflow-x-auto pb-1">
           <div className="inline-block min-w-max">
             {/* Month labels row */}
@@ -228,12 +228,12 @@ export function ContributionGraph({
                           style={{
                             backgroundColor: bgColor,
                             boxShadow: isSelected
-                              ? '0 0 0 1.5px var(--text-primary)'
+                              ? '0 0 0 1.5px var(--accent-primary)'
                               : day.isToday
-                                ? 'inset 0 0 0 1px var(--green-bright)'
+                                ? 'inset 0 0 0 1.5px var(--accent-text)'
                                 : 'inset 0 0 0 1px var(--cell-outline)',
                           }}
-                          className={`h-[11px] w-[11px] rounded-[2px] transition-transform duration-100 hover:scale-125 focus-visible:scale-125 ${
+                          className={`h-[11px] w-[11px] rounded-[3px] transition-transform duration-100 hover:scale-125 focus-visible:scale-125 ${
                             day.isFuture ? 'opacity-45' : ''
                           }`}
                         />

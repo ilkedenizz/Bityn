@@ -23,21 +23,21 @@ export function ThemeToggle({
     <div
       role="group"
       aria-label="Global interface theme"
-      className={`inline-flex items-center rounded-md border border-[var(--border-card)] bg-[var(--bg-surface)] p-0.5 shadow-xs ${className}`}
+      className={`bityn-segmented inline-flex items-center rounded-xl p-0.5 ${className}`}
     >
       <button
         type="button"
         onClick={() => onChange('dark')}
         aria-pressed={theme === 'dark'}
-        className={`inline-flex items-center gap-1.5 rounded font-medium transition-colors ${btnPadding} ${
+        className={`inline-flex items-center gap-1.5 rounded-lg font-medium ${btnPadding} ${
           theme === 'dark'
-            ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-xs'
+            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
         <Moon
           className={`h-3.5 w-3.5 ${
-            theme === 'dark' ? 'text-[var(--green-bright)]' : 'text-[var(--text-muted)]'
+            theme === 'dark' ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'
           }`}
         />
         <span>Dark</span>
@@ -46,15 +46,15 @@ export function ThemeToggle({
         type="button"
         onClick={() => onChange('light')}
         aria-pressed={theme === 'light'}
-        className={`inline-flex items-center gap-1.5 rounded font-medium transition-colors ${btnPadding} ${
+        className={`inline-flex items-center gap-1.5 rounded-lg font-medium ${btnPadding} ${
           theme === 'light'
-            ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-xs'
+            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
         <Sun
           className={`h-3.5 w-3.5 ${
-            theme === 'light' ? 'text-[var(--green-bright)]' : 'text-[var(--text-muted)]'
+            theme === 'light' ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'
           }`}
         />
         <span>Light</span>

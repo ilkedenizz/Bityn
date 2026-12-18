@@ -139,7 +139,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="bityn-modal-panel animate-fade-slide flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg"
+        className="bityn-modal-panel animate-fade-slide flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">

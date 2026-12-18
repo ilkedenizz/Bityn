@@ -38,7 +38,7 @@ export function DayDetailModal({ dateKey, onClose }: DayDetailModalProps) {
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="bityn-modal-panel animate-fade-slide flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg"
+        className="bityn-modal-panel animate-fade-slide flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">

@@ -1,11 +1,8 @@
 import {
   Bell,
   Check,
-  CheckCircle2,
   ChevronRight,
-  Clock,
   Flame,
-  MinusCircle,
   Pencil,
   Trash2,
 } from 'lucide-react';
@@ -45,10 +42,10 @@ export function HabitTrackerCard({
   onDelete,
 }: HabitTrackerCardProps) {
   const statusText = completedToday
-    ? 'Completed'
+    ? 'Done today'
     : scheduledToday
       ? 'Due today'
-      : 'Off-schedule';
+      : 'Rest day';
 
   return (
     <article
@@ -62,204 +59,183 @@ export function HabitTrackerCard({
         }
       }}
       aria-label={`Open details for ${habit.name}`}
-      style={
-        completedToday
-          ? { borderColor: `${habit.color}55` }
-          : undefined
-      }
-      className={`bityn-surface-card group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-lg transition-colors ${
-        completedToday
-          ? 'hover:border-[var(--text-muted)]'
-          : 'hover:border-[var(--text-muted)]/80'
-      }`}
+      className="bityn-surface-card group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-5 hover:border-[var(--border-card-hover)] hover:shadow-[var(--shadow-card-hover)]"
     >
-      {/* Subtle habit color top accent strip */}
+      {/* Delicate habit color edge whisper at top */}
       <div
-        className="h-[2.5px] w-full transition-opacity"
-        style={{
-          backgroundColor: habit.color,
-          opacity: completedToday ? 1 : scheduledToday ? 0.85 : 0.4,
-        }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] opacity-75 transition-opacity group-hover:opacity-100"
+        style={{ backgroundColor: habit.color }}
         aria-hidden="true"
       />
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
-        {/* Card Header: Icon, Name, Status, Complete Action */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border"
-              style={{
-                borderColor: `${habit.color}55`,
-                backgroundColor: `${habit.color}1A`,
-                color: habit.color,
-              }}
-            >
-              <HabitIcon name={habit.icon} className="h-4 w-4" />
-            </div>
+      {/* Header: Habit Identity + Tactile Completion Toggle */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+            style={{
+              backgroundColor: `${habit.color}1A`,
+              color: habit.color,
+            }}
+          >
+            <HabitIcon name={habit.icon} className="h-4 w-4" />
+          </span>
 
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                {habit.name}
-              </h3>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                <span className="font-mono">{describeSchedule(habit)}</span>
-                {habit.reminder?.enabled && (
-                  <span
-                    className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[var(--text-muted)]"
-                    title={`Reminder at ${habit.reminder.time}`}
-                  >
-                    <Bell className="h-2.5 w-2.5" />
-                    {habit.reminder.time}
-                  </span>
-                )}
-                {habit.schedule.type === 'weekly' && (
-                  <span className="font-mono tabular-nums text-[var(--text-muted)]">
-                    · {stats.thisWeekCount}/{stats.thisWeekTarget} wk
-                  </span>
-                )}
+          <div className="min-w-0">
+            <h3 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
+              {habit.name}
+            </h3>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+              <span>{describeSchedule(habit)}</span>
+              {habit.reminder?.enabled && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
-                    completedToday
-                      ? 'bg-[var(--green-primary)]/18 text-[var(--green-bright)]'
-                      : scheduledToday
-                        ? 'border border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-                  }`}
+                  className="inline-flex items-center gap-0.5 font-mono text-[10px]"
+                  title={`Reminder at ${habit.reminder.time}`}
                 >
-                  {completedToday ? (
-                    <CheckCircle2 className="h-2.5 w-2.5 shrink-0" style={{ color: habit.color }} aria-hidden="true" />
-                  ) : scheduledToday ? (
-                    <Clock className="h-2.5 w-2.5 shrink-0 text-[var(--warning)]" aria-hidden="true" />
-                  ) : (
-                    <MinusCircle className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                  )}
-                  {statusText}
+                  · <Bell className="h-2.5 w-2.5" />
+                  {habit.reminder.time}
                 </span>
-              </div>
+              )}
+              {habit.schedule.type === 'weekly' && (
+                <span className="font-mono tabular-nums">
+                  · {stats.thisWeekCount}/{stats.thisWeekTarget} wk
+                </span>
+              )}
+              <span aria-hidden="true">·</span>
+              <span
+                className={
+                  completedToday
+                    ? 'font-medium text-[var(--green-bright)]'
+                    : scheduledToday
+                      ? 'text-[var(--text-secondary)]'
+                      : 'text-[var(--text-muted)]'
+                }
+              >
+                {statusText}
+              </span>
             </div>
           </div>
+        </div>
 
-          {/* Primary Complete / Undo Action */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleToday();
-            }}
-            aria-pressed={completedToday}
-            aria-label={
+        {/* Tactile Things-3 inspired pill toggle */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleToday();
+          }}
+          aria-pressed={completedToday}
+          aria-label={
+            completedToday
+              ? `Undo today's completion for ${habit.name}`
+              : `Complete ${habit.name} for today`
+          }
+          title={completedToday ? 'Click to undo today' : 'Mark completed for today'}
+          style={
+            completedToday
+              ? {
+                  backgroundColor: 'var(--green-primary)',
+                  borderColor: 'var(--green-primary)',
+                  color: '#FFFFFF',
+                }
+              : undefined
+          }
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
+            completedToday
+              ? 'hover:opacity-90'
+              : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:border-[var(--green-bright)] hover:bg-[var(--green-soft)] hover:text-[var(--green-bright)]'
+          }`}
+        >
+          <span
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${
               completedToday
-                ? `Undo today's completion for ${habit.name}`
-                : `Complete ${habit.name} for today`
-            }
-            title={completedToday ? 'Click to undo today' : 'Mark completed for today'}
-            style={
-              completedToday
-                ? {
-                    backgroundColor: habit.color,
-                    borderColor: habit.color,
-                    color: '#0D1117',
-                  }
-                : undefined
-            }
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-all sm:px-3 ${
-              completedToday
-                ? 'animate-check-pop hover:opacity-85'
-                : 'border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--green-bright)]/70'
+                ? 'border-white/40 bg-white/20'
+                : 'border-current opacity-65'
             }`}
           >
-            <Check className={`h-3.5 w-3.5 ${completedToday ? 'stroke-[2.75]' : ''}`} />
-            <span>{completedToday ? 'Done' : 'Complete'}</span>
-          </button>
+            {completedToday && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+          </span>
+          <span>{completedToday ? 'Done' : 'Check in'}</span>
+        </button>
+      </div>
+
+      {/* Full-Width Contribution Heatmap — Edge to Edge */}
+      <div className="mt-5 min-w-0">
+        <HabitContributionGraph
+          habit={habit}
+          completions={completions}
+          theme={theme}
+          weekStartsOn={weekStartsOn}
+          todayKey={todayKey}
+          variant="preview"
+          previewDays={161}
+          onPreviewCellClick={onOpenDetail}
+        />
+      </div>
+
+      {/* Clean Footer: Streak, Rate, Logs & Actions */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-muted)] pt-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+          <span
+            className="inline-flex items-center gap-1 font-mono tabular-nums"
+            title={`Current streak: ${stats.streak.current} ${formatStreakUnit(stats.streak.current, stats.streak.unit)}`}
+          >
+            <Flame
+              className="h-3.5 w-3.5"
+              style={{
+                color: stats.streak.current > 0 ? habit.color : 'var(--text-muted)',
+              }}
+            />
+            <span className="font-semibold text-[var(--text-primary)]">
+              {stats.streak.current}
+            </span>
+            <span className="text-[11px]">
+              {formatStreakUnit(stats.streak.current, stats.streak.unit)}
+            </span>
+          </span>
+
+          <span className="rounded-full bg-[var(--bg-surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
+            {stats.last30DaysRate}% 30d
+          </span>
+
+          <span className="font-mono text-[11px] tabular-nums">
+            {stats.totalCompletions} {stats.totalCompletions === 1 ? 'log' : 'logs'}
+          </span>
         </div>
 
-        {/* Independent Habit Contribution Graph Preview */}
-        <div className="mt-4 min-w-0 rounded-md border border-[var(--border-muted)] bg-[var(--bg-canvas)] p-2.5">
-          <HabitContributionGraph
-            habit={habit}
-            completions={completions}
-            theme={theme}
-            weekStartsOn={weekStartsOn}
-            todayKey={todayKey}
-            variant="preview"
-            previewDays={140}
-            onPreviewCellClick={onOpenDetail}
-          />
-        </div>
-
-        {/* Card Footer: Metrics & Secondary Controls */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span
-              className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-primary)]"
-              title={`Current streak: ${stats.streak.current} ${formatStreakUnit(stats.streak.current, stats.streak.unit)}`}
+        <div className="flex items-center gap-0.5">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit();
+              }}
+              title="Edit habit"
+              aria-label={`Edit ${habit.name}`}
+              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
-              <Flame
-                className="h-3.5 w-3.5"
-                style={{
-                  color: stats.streak.current > 0 ? habit.color : 'var(--text-muted)',
-                }}
-              />
-              <strong className="font-semibold">{stats.streak.current}</strong>
-              <span className="text-[11px] text-[var(--text-secondary)]">
-                {formatStreakUnit(stats.streak.current, stats.streak.unit)}
-              </span>
-            </span>
-
-            <span className="text-[var(--border-default)]" aria-hidden="true">·</span>
-
-            <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
-              <strong className="font-semibold text-[var(--text-primary)]">
-                {stats.totalCompletions}
-              </strong>{' '}
-              {stats.totalCompletions === 1 ? 'log' : 'logs'}
-            </span>
-
-            <span className="text-[var(--border-default)]" aria-hidden="true">·</span>
-
-            <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
-              <strong className="font-semibold text-[var(--text-primary)]">
-                {stats.last30DaysRate}%
-              </strong>{' '}
-              30d
-            </span>
-          </div>
-
-          <div className="flex items-center gap-0.5">
-            {onEdit && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit();
-                }}
-                title="Edit habit"
-                aria-label={`Edit ${habit.name}`}
-                className="rounded p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-                title="Delete habit"
-                aria-label={`Delete ${habit.name}`}
-                className="rounded p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <span className="inline-flex items-center gap-0.5 pl-1.5 text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
-              Details
-              <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </span>
-          </div>
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title="Delete habit"
+              aria-label={`Delete ${habit.name}`}
+              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <span className="inline-flex items-center gap-0.5 pl-1.5 text-xs font-medium text-[var(--text-muted)] group-hover:text-[var(--accent-text)]">
+            Insights
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+          </span>
         </div>
       </div>
     </article>

@@ -11,7 +11,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
       : clean;
   const num = parseInt(full, 16);
   if (Number.isNaN(num)) {
-    return { r: 57, g: 211, b: 83 };
+    return { r: 52, g: 211, b: 153 };
   }
   return {
     r: (num >> 16) & 255,
@@ -41,7 +41,7 @@ function mixHex(baseHex: string, targetHex: string, ratio: number): string {
 }
 
 /**
- * Generates a 5-level GitHub-style contribution color scale [0..4]
+ * Generates a 5-level contribution color scale [0..4]
  * anchored to an individual habit's own hex color and current theme.
  */
 export function generateHabitColorScale(
@@ -49,22 +49,23 @@ export function generateHabitColorScale(
   theme: ThemeMode,
 ): [string, string, string, string, string] {
   if (theme === 'light') {
-    const empty = '#EBEDF0';
+    const empty = '#ECE8DF';
     return [
       empty,
-      mixHex('#FFFFFF', habitHex, 0.32),
-      mixHex('#FFFFFF', habitHex, 0.56),
-      mixHex('#FFFFFF', habitHex, 0.8),
-      mixHex(habitHex, '#0D1117', 0.12),
+      mixHex('#FDFCFA', habitHex, 0.34),
+      mixHex('#FDFCFA', habitHex, 0.56),
+      mixHex('#FDFCFA', habitHex, 0.78),
+      mixHex(habitHex, '#1A1D2A', 0.14),
     ];
   }
 
-  const canvasBase = '#161B22';
+  // Soft Midnight Slate empty cell with smooth luminous progression
+  const emptyBase = '#22273B';
   return [
-    canvasBase,
-    mixHex(canvasBase, habitHex, 0.3),
-    mixHex(canvasBase, habitHex, 0.55),
-    mixHex(canvasBase, habitHex, 0.78),
+    emptyBase,
+    mixHex(emptyBase, habitHex, 0.3),
+    mixHex(emptyBase, habitHex, 0.54),
+    mixHex(emptyBase, habitHex, 0.78),
     habitHex,
   ];
 }
