@@ -47,14 +47,15 @@ export function ActivityPage() {
   );
 
   const habitMap = useMemo(
-    () => new Map<string, Habit>(state.habits.map((h) => [h.id, h])),
-    [state.habits],
+    () => new Map<string, Habit>(activeHabits.map((h) => [h.id, h])),
+    [activeHabits],
   );
 
   const groupedTimeline = useMemo(() => {
+    const activeIds = new Set(activeHabits.map((h) => h.id));
     const filtered = filterHabitId
-      ? state.completions.filter((c) => c.habitId === filterHabitId)
-      : state.completions;
+      ? state.completions.filter((c) => c.habitId === filterHabitId && activeIds.has(c.habitId))
+      : state.completions.filter((c) => activeIds.has(c.habitId));
 
     const groups = new Map<string, typeof filtered>();
     for (const c of filtered) {
@@ -66,7 +67,7 @@ export function ActivityPage() {
     return Array.from(groups.entries())
       .sort(([a], [b]) => b.localeCompare(a))
       .slice(0, 30);
-  }, [state.completions, filterHabitId]);
+  }, [activeHabits, state.completions, filterHabitId]);
 
   const isSelectedFuture = isFutureDate(selectedDate, todayKey);
   const selectedDayCompletedCount = activeHabits.filter((h) =>

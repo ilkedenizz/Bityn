@@ -126,7 +126,8 @@ export function inspectAndValidateBackup(
   let payload: unknown = root;
 
   if ('data' in root && root.data && typeof root.data === 'object') {
-    const rawVersion = root.schemaVersion ?? (root.metadata as Record<string, unknown> | undefined)?.schemaVersion;
+    const meta = root.metadata as Record<string, unknown> | undefined;
+    const rawVersion = root.schemaVersion ?? meta?.schemaVersion ?? root.version;
     if (typeof rawVersion !== 'number' || !Number.isInteger(rawVersion) || rawVersion < 1) {
       return { ok: false, error: 'Invalid backup schema version.' };
     }
@@ -137,7 +138,6 @@ export function inspectAndValidateBackup(
       };
     }
     schemaVersion = rawVersion;
-    const meta = root.metadata as Record<string, unknown> | undefined;
     if (meta && typeof meta.app === 'string' && meta.app !== 'BITYN') {
       return {
         ok: false,
@@ -293,7 +293,10 @@ export function mergeBitynStates(
       habitMap.set(h.id, h);
       addedHabits += 1;
     } else if (h.updatedAt > existing.updatedAt) {
-      habitMap.set(h.id, h);
+      habitMap.set(h.id, {
+        ...h,
+        createdAt: existing.createdAt < h.createdAt ? existing.createdAt : h.createdAt,
+      });
     }
   }
   const mergedHabits = Array.from(habitMap.values());
@@ -370,5 +373,205 @@ export function mergeBitynStates(
     },
     addedHabits,
     addedCompletions,
+  };
+}
+
+function mergeRecordFields<T extends object>(
+  base: T,
+  local: T,
+  remote: T,
+): T {
+  const result = { ...remote };
+  const keys = new Set([
+    ...Object.keys(base),
+    ...Object.keys(local),
+    ...Object.keys(remote),
+  ]) as Set<keyof T>;
+
+  for (const key of keys) {
+    const baseVal = JSON.stringify(base[key]);
+    const localVal = JSON.stringify(local[key]);
+    if (localVal !== baseVal) {
+      result[key] = local[key];
+    }
+  }
+  return result;
+}
+
+/**
+ * Conflict-safe 3-way merge for concurrent multi-tab writes:
+ * Given a common ancestor `base` (last synced snapshot in this tab), `local`
+ * (this tab's state), and `remote` (latest persisted state written by another tab),
+ * preserves concurrent habit creations/edits, concurrent completions AND undos/deletes
+ * without letting a stale tab overwrite another tab's newer work.
+ */
+export function threeWayMergeBitynStates(
+  base: BitynState | null,
+  local: BitynState,
+  remote: BitynState,
+): BitynState {
+  if (!base) {
+    return mergeBitynStates(remote, local).merged;
+  }
+
+  // 1. 3-way merge habits by id
+  const baseHabits = new Map(base.habits.map((h) => [h.id, h]));
+  const localHabits = new Map(local.habits.map((h) => [h.id, h]));
+  const remoteHabits = new Map(remote.habits.map((h) => [h.id, h]));
+
+  const orderedHabitIds: string[] = [];
+  const seenIds = new Set<string>();
+  for (const list of [local.habits, remote.habits]) {
+    for (const h of list) {
+      if (!seenIds.has(h.id)) {
+        seenIds.add(h.id);
+        orderedHabitIds.push(h.id);
+      }
+    }
+  }
+
+  const mergedHabits: Habit[] = [];
+  for (const id of orderedHabitIds) {
+    const b = baseHabits.get(id);
+    const l = localHabits.get(id);
+    const r = remoteHabits.get(id);
+
+    if (l && r) {
+      if (!b) {
+        const chosen = l.updatedAt >= r.updatedAt ? l : r;
+        mergedHabits.push({
+          ...chosen,
+          createdAt: l.createdAt < r.createdAt ? l.createdAt : r.createdAt,
+        });
+      } else {
+        const localChanged = JSON.stringify(l) !== JSON.stringify(b);
+        const remoteChanged = JSON.stringify(r) !== JSON.stringify(b);
+        const earliestCreated = l.createdAt < r.createdAt ? l.createdAt : r.createdAt;
+        if (localChanged && !remoteChanged) {
+          mergedHabits.push({ ...l, createdAt: earliestCreated });
+        } else if (remoteChanged && !localChanged) {
+          mergedHabits.push({ ...r, createdAt: earliestCreated });
+        } else {
+          const chosen = l.updatedAt >= r.updatedAt ? l : r;
+          mergedHabits.push({ ...chosen, createdAt: earliestCreated });
+        }
+      }
+    } else if (l && !r) {
+      // Either newly added locally, or deleted remotely
+      if (!b) {
+        mergedHabits.push(l);
+      } else if (l.updatedAt > b.updatedAt) {
+        mergedHabits.push(l);
+      }
+    } else if (!l && r) {
+      // Either newly added remotely, or deleted locally
+      if (!b) {
+        mergedHabits.push(r);
+      } else if (r.updatedAt > b.updatedAt) {
+        mergedHabits.push(r);
+      }
+    }
+  }
+
+  const validHabitIds = new Set(mergedHabits.map((h) => h.id));
+
+  // 2. 3-way merge completions by (habitId::date)
+  const pairKey = (c: CompletionRecord) => `${c.habitId}::${c.date}`;
+  const baseComp = new Map(base.completions.map((c) => [pairKey(c), c]));
+  const localComp = new Map(local.completions.map((c) => [pairKey(c), c]));
+  const remoteComp = new Map(remote.completions.map((c) => [pairKey(c), c]));
+
+  const allPairs = new Set<string>([...localComp.keys(), ...remoteComp.keys()]);
+  const mergedCompletions: CompletionRecord[] = [];
+
+  for (const key of allPairs) {
+    const b = baseComp.get(key);
+    const l = localComp.get(key);
+    const r = remoteComp.get(key);
+
+    let keep: CompletionRecord | undefined;
+    if (l && r) {
+      keep = l.completedAt >= r.completedAt ? l : r;
+    } else if (l && !r) {
+      // Keep if locally added; drop if it existed in base and was undone remotely
+      if (!b) keep = l;
+    } else if (!l && r) {
+      // Keep if remotely added; drop if it existed in base and was undone locally
+      if (!b) keep = r;
+    }
+
+    if (keep && validHabitIds.has(keep.habitId)) {
+      mergedCompletions.push(keep);
+    }
+  }
+
+  mergedCompletions.sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+
+  // 3. Union unlocked achievements keeping earliest unlock timestamp
+  const mergedAchievements: Record<string, UnlockedAchievement> = {
+    ...remote.unlockedAchievements,
+  };
+  for (const [id, rec] of Object.entries(local.unlockedAchievements)) {
+    const existing = mergedAchievements[id];
+    if (!existing || rec.unlockedAt < existing.unlockedAt) {
+      mergedAchievements[id] = rec;
+    }
+  }
+
+  // 4. 3-way merge notifications
+  const baseNotifs = new Map((base.notifications ?? []).map((n) => [n.id, n]));
+  const localNotifs = new Map((local.notifications ?? []).map((n) => [n.id, n]));
+  const remoteNotifs = new Map((remote.notifications ?? []).map((n) => [n.id, n]));
+  const allNotifIds = new Set<string>([...localNotifs.keys(), ...remoteNotifs.keys()]);
+  const mergedNotifications: AppNotification[] = [];
+
+  for (const id of allNotifIds) {
+    const b = baseNotifs.get(id);
+    const l = localNotifs.get(id);
+    const r = remoteNotifs.get(id);
+    let keep: AppNotification | undefined;
+    if (l && r) {
+      keep = { ...r, ...l, read: l.read || r.read };
+    } else if (l && !r) {
+      if (!b) keep = l;
+    } else if (!l && r) {
+      if (!b) keep = r;
+    }
+    if (keep && validHabitIds.has(keep.habitId)) {
+      mergedNotifications.push(keep);
+    }
+  }
+  mergedNotifications.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  // 5. Merge delivered reminders, profile & preferences
+  const mergedDelivered: Record<string, string> = {
+    ...(remote.deliveredReminders ?? {}),
+    ...(local.deliveredReminders ?? {}),
+  };
+
+  const mergedProfile = mergeRecordFields(base.profile, local.profile, remote.profile);
+  const mergedPreferences = mergeRecordFields(
+    base.preferences,
+    local.preferences,
+    remote.preferences,
+  );
+
+  const lastBackupAt =
+    local.lastBackupAt && remote.lastBackupAt
+      ? local.lastBackupAt > remote.lastBackupAt
+        ? local.lastBackupAt
+        : remote.lastBackupAt
+      : (local.lastBackupAt ?? remote.lastBackupAt);
+
+  return {
+    version: Math.max(local.version, remote.version),
+    profile: mergedProfile,
+    preferences: mergedPreferences,
+    habits: mergedHabits,
+    completions: mergedCompletions,
+    unlockedAchievements: mergedAchievements,
+    notifications: mergedNotifications.slice(0, 100),
+    deliveredReminders: mergedDelivered,
+    ...(lastBackupAt ? { lastBackupAt } : {}),
   };
 }

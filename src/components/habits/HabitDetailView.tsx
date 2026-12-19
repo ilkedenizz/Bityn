@@ -93,8 +93,17 @@ export function HabitDetailView() {
   }, [habit, state.completions, todayKey, state.preferences.weekStartsOn]);
 
   const dailySeries = useMemo(
-    () => (habit ? buildHabitDailySeries(habit, state.completions, 14, todayKey) : []),
-    [habit, state.completions, todayKey],
+    () =>
+      habit
+        ? buildHabitDailySeries(
+            habit,
+            state.completions,
+            14,
+            todayKey,
+            state.preferences.weekStartsOn,
+          )
+        : [],
+    [habit, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   const weeklySeries = useMemo(
@@ -112,8 +121,17 @@ export function HabitDetailView() {
   );
 
   const monthlySeries = useMemo(
-    () => (habit ? buildHabitMonthlySeries(habit, state.completions, 6, todayKey) : []),
-    [habit, state.completions, todayKey],
+    () =>
+      habit
+        ? buildHabitMonthlySeries(
+            habit,
+            state.completions,
+            6,
+            todayKey,
+            state.preferences.weekStartsOn,
+          )
+        : [],
+    [habit, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   if (!habit || !stats) return null;

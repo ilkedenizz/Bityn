@@ -41,11 +41,18 @@ export function HabitTrackerCard({
   onEdit,
   onDelete,
 }: HabitTrackerCardProps) {
+  const weeklyGoalMet =
+    habit.schedule.type === 'weekly' &&
+    !completedToday &&
+    stats.thisWeekCount >= stats.thisWeekTarget;
+
   const statusText = completedToday
     ? 'Done today'
-    : scheduledToday
-      ? 'Due today'
-      : 'Rest day';
+    : weeklyGoalMet
+      ? 'Goal met'
+      : scheduledToday
+        ? 'Due today'
+        : 'Rest day';
 
   return (
     <article
@@ -104,7 +111,7 @@ export function HabitTrackerCard({
               <span aria-hidden="true">·</span>
               <span
                 className={
-                  completedToday
+                  completedToday || weeklyGoalMet
                     ? 'font-medium text-[var(--green-bright)]'
                     : scheduledToday
                       ? 'text-[var(--text-secondary)]'

@@ -11,7 +11,12 @@ import {
   parseDateKey,
   toLocalDateKey,
 } from './dates';
-import { computeIntensityLevel } from './analytics';
+import {
+  calculatePeriodCompletionMetrics,
+  computeIntensityLevel,
+  getDayCompletionSummary,
+  getWeeklyHabitProgressForDate,
+} from './analytics';
 
 export interface CalendarDayCell {
   date: string; // YYYY-MM-DD
@@ -55,11 +60,14 @@ export interface DayHabitClassification {
   }>;
   notCompleted: Array<{
     habit: Habit;
+    weekProgress?: { count: number; target: number };
   }>;
   notScheduled: Array<{
     habit: Habit;
     beforeCreation: boolean;
     createdDate: string;
+    weeklyGoalMet?: boolean;
+    weekProgress?: { count: number; target: number };
   }>;
   totalCompleted: number;
   scheduledCount: number;
@@ -94,7 +102,8 @@ export function formatMonthYearLabel(year: number, monthIndex: number): string {
 
 /**
  * Builds the monthly calendar matrix and verified monthly statistics
- * strictly from stored completion records (never fabricating data).
+ * strictly from stored completion records, using centralized period mathematics
+ * so weekly-goal habits are prorated accurately instead of penalized 7 days/week.
  */
 export function buildMonthlyCalendar(
   habits: Habit[],
@@ -130,7 +139,7 @@ export function buildMonthlyCalendar(
   const gridEnd = addDays(lastWeekStart, 6);
   const allGridDates = getDateRangeKeys(gridStart, gridEnd);
 
-  // Index completions by date for target habits only (excluding invalid/future dates)
+  // Index completions by date for target active habits only (excluding invalid/future dates)
   const byDate = new Map<string, string[]>();
   for (const record of completions) {
     if (!isValidDateKey(record.date)) continue;
@@ -145,10 +154,22 @@ export function buildMonthlyCalendar(
   }
 
   let peakDailyCount = 0;
+  const elapsedMonthDates: string[] = [];
   for (const date of monthDates) {
+    if (!isFutureDate(date, todayKey)) {
+      elapsedMonthDates.push(date);
+    }
     const count = byDate.get(date)?.length ?? 0;
     if (count > peakDailyCount) peakDailyCount = count;
   }
+
+  // Centralized monthly rate & expected/completed slots (handles weekly prorating & capping)
+  const monthlyMetrics = calculatePeriodCompletionMetrics(
+    targetHabits,
+    completions,
+    elapsedMonthDates,
+    { todayKey, weekStartsOn },
+  );
 
   const referenceMax = filterHabitId
     ? 1
@@ -157,8 +178,6 @@ export function buildMonthlyCalendar(
   let totalCompletions = 0;
   let activeDaysCount = 0;
   let elapsedDaysInMonth = 0;
-  let expectedScheduledSlots = 0;
-  let completedScheduledSlots = 0;
   let bestDay: MonthlyCalendarData['bestDay'] = null;
 
   const days: CalendarDayCell[] = allGridDates.map((date) => {
@@ -168,18 +187,24 @@ export function buildMonthlyCalendar(
 
     const completedHabitIds = !isFuture ? (byDate.get(date) ?? []) : [];
     const completedCount = completedHabitIds.length;
-    const completedSet = new Set(completedHabitIds);
 
-    const scheduledHabits = targetHabits.filter((h) => isHabitScheduledOnDate(h, date));
-    const scheduledCount = scheduledHabits.length;
-    const completedScheduledCount = scheduledHabits.filter((h) =>
-      completedSet.has(h.id),
-    ).length;
+    const daySummary = !isFuture
+      ? getDayCompletionSummary(targetHabits, completions, date, {
+          weekStartsOn,
+          todayKey,
+        })
+      : null;
 
-    const completionRate =
-      scheduledCount > 0
+    const scheduledCount = daySummary
+      ? daySummary.scheduledHabits.length
+      : targetHabits.filter((h) => isHabitScheduledOnDate(h, date)).length;
+    const completedScheduledCount = daySummary ? daySummary.completedScheduledCount : 0;
+
+    const completionRate = isFuture
+      ? 0
+      : scheduledCount > 0
         ? Math.min(100, Math.round((completedScheduledCount / scheduledCount) * 100))
-        : completedCount > 0
+        : completedCount > 0 || (daySummary && daySummary.goalMetWeeklyHabits.length > 0)
           ? 100
           : 0;
 
@@ -209,8 +234,6 @@ export function buildMonthlyCalendar(
           };
         }
       }
-      expectedScheduledSlots += scheduledCount;
-      completedScheduledSlots += completedScheduledCount;
     }
 
     return {
@@ -228,11 +251,6 @@ export function buildMonthlyCalendar(
     };
   });
 
-  const monthlyCompletionRate =
-    expectedScheduledSlots > 0
-      ? Math.min(100, Math.round((completedScheduledSlots / expectedScheduledSlots) * 100))
-      : 0;
-
   const averageDailyActivity =
     elapsedDaysInMonth > 0
       ? Number((totalCompletions / elapsedDaysInMonth).toFixed(1))
@@ -244,9 +262,9 @@ export function buildMonthlyCalendar(
     monthLabel: formatMonthYearLabel(year, monthIndex),
     days,
     totalCompletions,
-    monthlyCompletionRate,
-    expectedScheduledSlots,
-    completedScheduledSlots,
+    monthlyCompletionRate: monthlyMetrics.rate,
+    expectedScheduledSlots: monthlyMetrics.expected,
+    completedScheduledSlots: monthlyMetrics.completed,
     activeDaysCount,
     elapsedDaysInMonth,
     averageDailyActivity,
@@ -258,14 +276,16 @@ export function buildMonthlyCalendar(
 /**
  * Classifies all active habits for a specific calendar day into:
  * 1. Completed
- * 2. Not completed (scheduled for that day)
- * 3. Not scheduled (either off-schedule weekday or before the habit's creation date)
+ * 2. Not completed (scheduled for that day, or weekly habit whose weekly target is not yet met)
+ * 3. Not scheduled (off-schedule weekday, before creation date, or weekly habit whose
+ *    weekly goal is already satisfied for that week)
  */
 export function classifyDayHabits(
   habits: Habit[],
   completions: CompletionRecord[],
   dateKey: string,
   todayKey: string = getLocalDateKey(),
+  weekStartsOn: 0 | 1 = 1,
 ): DayHabitClassification {
   const activeHabits = habits.filter((h) => !h.archived);
   const future = isFutureDate(dateKey, todayKey);
@@ -285,19 +305,52 @@ export function classifyDayHabits(
 
   let scheduledCount = 0;
   let completedScheduledCount = 0;
+  let weeklyGoalMetCount = 0;
 
   for (const habit of activeHabits) {
     const createdDate = toLocalDateKey(habit.createdAt);
     const beforeCreation = dateKey < createdDate;
-    const scheduled = !beforeCreation && isHabitScheduledOnDate(habit, dateKey);
+    const baseScheduled = !beforeCreation && isHabitScheduledOnDate(habit, dateKey);
     const record = recordByHabit.get(habit.id);
 
-    if (scheduled) scheduledCount += 1;
+    if (habit.schedule.type === 'weekly' && !beforeCreation) {
+      const weekProgress = getWeeklyHabitProgressForDate(
+        habit,
+        completions,
+        dateKey,
+        weekStartsOn,
+        todayKey,
+      );
+
+      if (record) {
+        scheduledCount += 1;
+        completedScheduledCount += 1;
+        completed.push({ habit, record, scheduled: true });
+      } else if (weekProgress.goalMet) {
+        weeklyGoalMetCount += 1;
+        notScheduled.push({
+          habit,
+          beforeCreation: false,
+          createdDate,
+          weeklyGoalMet: true,
+          weekProgress: { count: weekProgress.count, target: weekProgress.target },
+        });
+      } else {
+        scheduledCount += 1;
+        notCompleted.push({
+          habit,
+          weekProgress: { count: weekProgress.count, target: weekProgress.target },
+        });
+      }
+      continue;
+    }
+
+    if (baseScheduled) scheduledCount += 1;
 
     if (record) {
-      completed.push({ habit, record, scheduled });
-      if (scheduled) completedScheduledCount += 1;
-    } else if (scheduled) {
+      completed.push({ habit, record, scheduled: baseScheduled });
+      if (baseScheduled) completedScheduledCount += 1;
+    } else if (baseScheduled) {
       notCompleted.push({ habit });
     } else {
       notScheduled.push({ habit, beforeCreation, createdDate });
@@ -307,7 +360,7 @@ export function classifyDayHabits(
   const completionRate =
     scheduledCount > 0
       ? Math.min(100, Math.round((completedScheduledCount / scheduledCount) * 100))
-      : completed.length > 0
+      : completed.length > 0 || weeklyGoalMetCount > 0
         ? 100
         : 0;
 

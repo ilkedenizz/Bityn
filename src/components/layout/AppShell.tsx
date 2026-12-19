@@ -19,6 +19,7 @@ import {
 import type { NavSection } from '../../domain/types';
 import { useApp } from '../../context/AppContext';
 import { calculateOverallStreak } from '../../utils/streaks';
+import { countActiveCompletions } from '../../utils/analytics';
 import { DEFAULT_AVATAR_COLOR } from '../../domain/constants';
 import { BrandMark } from './BrandMark';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
@@ -92,8 +93,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const streak = useMemo(
-    () => calculateOverallStreak(state.completions, todayKey),
-    [state.completions, todayKey],
+    () => calculateOverallStreak(state.completions, todayKey, state.habits),
+    [state.completions, todayKey, state.habits],
   );
 
   const unlockedCount = useMemo(
@@ -104,6 +105,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeHabitsCount = useMemo(
     () => state.habits.filter((h) => !h.archived).length,
     [state.habits],
+  );
+
+  const activeCompletionsCount = useMemo(
+    () => countActiveCompletions(state.habits, state.completions, todayKey),
+    [state.habits, state.completions, todayKey],
   );
 
   const handleNav = (id: NavSection) => {
@@ -262,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </span>
                   <span>·</span>
                   <span className="font-mono tabular-nums">
-                    {state.completions.length} logs
+                    {activeCompletionsCount} logs
                   </span>
                 </div>
               </div>

@@ -139,6 +139,20 @@ export function parseAndValidateImport(rawJson: string): {
     };
   }
 
+  // Pre-scan earliest valid completion date per habitId so legacy habits
+  // missing createdAt retain their historical completions cleanly
+  const earliestCompletionByHabit = new Map<string, string>();
+  for (const item of obj.completions) {
+    if (!item || typeof item !== 'object') continue;
+    const c = item as Record<string, unknown>;
+    if (typeof c.habitId !== 'string' || typeof c.date !== 'string') continue;
+    if (!isValidDateKey(c.date)) continue;
+    const prev = earliestCompletionByHabit.get(c.habitId);
+    if (!prev || c.date < prev) {
+      earliestCompletionByHabit.set(c.habitId, c.date);
+    }
+  }
+
   // Validate and sanitize habits
   const habitIds = new Set<string>();
   const habits: Habit[] = [];
@@ -205,6 +219,10 @@ export function parseAndValidateImport(rawJson: string): {
     }
 
     habitIds.add(h.id);
+    const earliestCompDate = earliestCompletionByHabit.get(h.id);
+    const fallbackCreatedAt = earliestCompDate
+      ? `${earliestCompDate}T12:00:00.000Z`
+      : new Date().toISOString();
     habits.push({
       id: h.id,
       name: h.name.trim().slice(0, 60),
@@ -216,11 +234,11 @@ export function parseAndValidateImport(rawJson: string): {
       createdAt:
         typeof h.createdAt === 'string' && !Number.isNaN(Date.parse(h.createdAt))
           ? h.createdAt
-          : new Date().toISOString(),
+          : fallbackCreatedAt,
       updatedAt:
         typeof h.updatedAt === 'string' && !Number.isNaN(Date.parse(h.updatedAt))
           ? h.updatedAt
-          : new Date().toISOString(),
+          : fallbackCreatedAt,
       archived: Boolean(h.archived),
     });
   }

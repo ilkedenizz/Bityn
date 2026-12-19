@@ -30,12 +30,17 @@ import {
 export function calculateOverallStreak(
   completions: CompletionRecord[],
   todayKey: string = getLocalDateKey(),
+  habits?: Habit[],
 ): { current: number; longest: number; activeToday: boolean } {
+  const activeHabitIds = habits
+    ? new Set(habits.filter((h) => !h.archived).map((h) => h.id))
+    : null;
+
   const uniqueDates = Array.from(
     new Set(
       completions
-        .map((c) => c.date)
-        .filter((d) => !isFutureDate(d, todayKey)),
+        .filter((c) => (!activeHabitIds || activeHabitIds.has(c.habitId)) && !isFutureDate(c.date, todayKey))
+        .map((c) => c.date),
     ),
   ).sort();
 

@@ -28,6 +28,7 @@ import {
   DEFAULT_PROFILE_PRIVACY,
 } from '../domain/constants';
 import { defaultStorage } from '../storage/indexedDbStorage';
+import type { StorageLoadResult, StorageSource } from '../storage/storageAdapter';
 import {
   getLocalDateKey,
   isFutureDate,
@@ -35,7 +36,7 @@ import {
   toLocalDateKey,
 } from '../utils/dates';
 import { evaluateAchievements } from '../utils/achievements';
-import { parseAndValidateImport, type HabitFormInput } from '../utils/validation';
+import type { HabitFormInput } from '../utils/validation';
 import {
   inspectAndValidateBackup,
   mergeBitynStates,
@@ -68,9 +69,28 @@ export interface ToastItem {
   onAction?: () => void;
 }
 
+export interface StorageRecoveryInfo {
+  source: StorageSource;
+  error: string;
+  rawData: string;
+  fallbackState?: BitynState;
+  fallbackSavedAt?: string | null;
+}
+
+export interface StorageNotice {
+  severity: 'warning' | 'error';
+  message: string;
+}
+
 interface AppContextValue {
   state: BitynState;
   isHydrated: boolean;
+  storageRecovery: StorageRecoveryInfo | null;
+  storageNotice: StorageNotice | null;
+  dismissStorageNotice: () => void;
+  recoverFromBackupState: (recoveredState: BitynState) => Promise<void>;
+  confirmFreshWorkspaceAfterCorruption: () => Promise<void>;
+  retryStorageLoad: () => Promise<void>;
   todayKey: string;
   activeView: AppView;
   openApp: (section?: NavSection) => void;
@@ -152,6 +172,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const initialRoute = useMemo(() => getInitialRoute(), []);
   const [state, setState] = useState<BitynState>(() => createDefaultState());
   const [isHydrated, setIsHydrated] = useState(false);
+  const [storageRecovery, setStorageRecovery] = useState<StorageRecoveryInfo | null>(null);
+  const [storageNotice, setStorageNotice] = useState<StorageNotice | null>(null);
   const [todayKey, setTodayKey] = useState<string>(() => getLocalDateKey());
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [activeSection, setActiveSectionState] = useState<NavSection>(initialRoute.section);
@@ -163,8 +185,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toastTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const skipNextSaveRef = useRef(true);
+  const persistenceLockedRef = useRef(true);
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const dismissStorageNotice = useCallback(() => {
+    setStorageNotice(null);
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimers.current.get(id);
@@ -188,23 +215,79 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [dismissToast],
   );
 
+  const hydrateFromStorage = useCallback(async (isExternalSync = false) => {
+    const detailed: StorageLoadResult = defaultStorage.loadDetailed
+      ? await defaultStorage.loadDetailed()
+      : await defaultStorage.load().then((loaded): StorageLoadResult =>
+          loaded
+            ? { status: 'ok', state: loaded, source: 'indexeddb' }
+            : { status: 'empty' },
+        );
+
+    if (detailed.status === 'corrupted') {
+      // HARD-LOCK persistence so automatic saves NEVER overwrite corrupted user data
+      persistenceLockedRef.current = true;
+      setStorageRecovery({
+        source: detailed.source,
+        error: detailed.error,
+        rawData: detailed.rawData,
+        ...(detailed.fallbackState ? { fallbackState: detailed.fallbackState } : {}),
+        ...(detailed.fallbackSavedAt !== undefined
+          ? { fallbackSavedAt: detailed.fallbackSavedAt }
+          : {}),
+      });
+      setIsHydrated(true);
+      return;
+    }
+
+    if (detailed.status === 'ok') {
+      persistenceLockedRef.current = false;
+      skipNextSaveRef.current = true;
+      setStorageRecovery(null);
+      setState(detailed.state);
+      if (detailed.warning) {
+        setStorageNotice({ severity: 'warning', message: detailed.warning });
+      }
+      if (isExternalSync) {
+        pushToast({
+          title: 'Synced from another tab',
+          description: 'Loaded the latest changes saved in another BITYN tab.',
+          variant: 'info',
+        });
+      }
+      setIsHydrated(true);
+      return;
+    }
+
+    // Genuine empty storage
+    persistenceLockedRef.current = false;
+    setStorageRecovery(null);
+    if (isExternalSync) {
+      skipNextSaveRef.current = true;
+      setState(createDefaultState());
+    }
+    setIsHydrated(true);
+  }, [pushToast]);
+
   // Hydrate persisted state from IndexedDB / localStorage on mount
   useEffect(() => {
     let cancelled = false;
-    void defaultStorage.load().then((loaded) => {
+    void hydrateFromStorage(false).then(() => {
       if (cancelled) return;
-      if (loaded) {
-        const res = parseAndValidateImport(JSON.stringify(loaded));
-        if (res.ok) {
-          setState(res.state);
-        }
-      }
-      setIsHydrated(true);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hydrateFromStorage]);
+
+  // Listen for cross-tab storage writes so stale tabs never overwrite newer tabs
+  useEffect(() => {
+    if (!defaultStorage.subscribeExternalChange) return;
+    return defaultStorage.subscribeExternalChange(() => {
+      if (persistenceLockedRef.current) return;
+      void hydrateFromStorage(true);
+    });
+  }, [hydrateFromStorage]);
 
   // Keep todayKey accurate if the user leaves the tab open past midnight
   useEffect(() => {
@@ -222,7 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (meta) {
       meta.setAttribute(
         'content',
-        state.preferences.theme === 'light' ? '#F2F4F7' : '#090C10',
+        state.preferences.theme === 'light' ? '#F6F4EF' : '#11131C',
       );
     }
   }, [state.preferences.theme]);
@@ -273,25 +356,76 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Persist state changes only after hydration and only on actual state mutations
+  // Persist state changes only after clean hydration, never while recovery-locked
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || persistenceLockedRef.current || storageRecovery !== null) return;
     if (skipNextSaveRef.current) {
       skipNextSaveRef.current = false;
       return;
     }
-    void defaultStorage.save(state);
-  }, [state, isHydrated]);
 
-  // Evaluate achievements whenever habits or completions change
+    let cancelled = false;
+    const persist = async () => {
+      if (defaultStorage.saveDetailed) {
+        const res = await defaultStorage.saveDetailed(state);
+        if (cancelled) return;
+        if (res.mergedConflict && res.mergedState) {
+          skipNextSaveRef.current = true;
+          setState(res.mergedState);
+          pushToast({
+            title: 'Merged changes from another tab',
+            description: 'Combined your update with newer changes saved in another tab.',
+            variant: 'info',
+          });
+        }
+        if (!res.ok) {
+          const msg = res.error ?? 'Failed to save changes to local browser storage.';
+          setStorageNotice({ severity: 'error', message: msg });
+          pushToast({
+            title: 'Storage save failed',
+            description: msg,
+            variant: 'error',
+          });
+        } else if (res.warning) {
+          setStorageNotice({ severity: 'warning', message: res.warning });
+        } else {
+          setStorageNotice(null);
+        }
+      } else {
+        await defaultStorage.save(state);
+      }
+    };
+    void persist();
+    return () => {
+      cancelled = true;
+    };
+  }, [state, isHydrated, storageRecovery, pushToast]);
+
+  // Evaluate achievements whenever habits, completions, or weekStartsOn change
   const achievementResult = useMemo(
-    () => evaluateAchievements(state, todayKey),
-    [state, todayKey],
+    () =>
+      evaluateAchievements(
+        {
+          habits: state.habits,
+          completions: state.completions,
+          unlockedAchievements: state.unlockedAchievements,
+        },
+        todayKey,
+        undefined,
+        state.preferences.weekStartsOn,
+      ),
+    [
+      state.habits,
+      state.completions,
+      state.unlockedAchievements,
+      state.preferences.weekStartsOn,
+      todayKey,
+    ],
   );
 
   // Commit any newly unlocked achievements into persistent state and notify user
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || persistenceLockedRef.current || storageRecovery !== null) return;
     if (achievementResult.newlyUnlocked.length === 0) return;
 
     setState((prev) => ({
@@ -309,7 +443,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       }
     }
-  }, [achievementResult.newlyUnlocked, achievementResult.updatedMap, isHydrated, pushToast]);
+  }, [
+    achievementResult.newlyUnlocked,
+    achievementResult.updatedMap,
+    isHydrated,
+    storageRecovery,
+    pushToast,
+  ]);
 
   const completionLookup = useMemo(() => {
     const set = new Set<string>();
@@ -670,7 +810,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Periodically evaluate due habit reminders while tab is open (local wall-clock time)
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || persistenceLockedRef.current || storageRecovery !== null) return;
 
     const checkDueReminders = () => {
       const current = stateRef.current;
@@ -725,7 +865,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     checkDueReminders();
     const timer = setInterval(checkDueReminders, 15_000);
     return () => clearInterval(timer);
-  }, [isHydrated, markNotificationRead, pushToast]);
+  }, [isHydrated, storageRecovery, markNotificationRead, pushToast]);
 
   const exportDataJson = useCallback(() => {
     return serializeBackupJson(state);
@@ -805,9 +945,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [pushToast, todayKey],
   );
 
+  const recoverFromBackupState = useCallback(
+    async (recoveredState: BitynState) => {
+      persistenceLockedRef.current = false;
+      skipNextSaveRef.current = true;
+      setStorageRecovery(null);
+      setState(recoveredState);
+      if (defaultStorage.saveDetailed) {
+        const res = await defaultStorage.saveDetailed(recoveredState, {
+          skipConflictMerge: true,
+        });
+        if (!res.ok) {
+          setStorageNotice({
+            severity: 'error',
+            message: res.error ?? 'Failed to save recovered workspace.',
+          });
+        } else if (res.warning) {
+          setStorageNotice({ severity: 'warning', message: res.warning });
+        } else {
+          setStorageNotice(null);
+        }
+      } else {
+        await defaultStorage.save(recoveredState);
+      }
+      pushToast({
+        title: 'Workspace restored from backup',
+        description: `Loaded ${recoveredState.habits.length} habits and ${recoveredState.completions.length} completions.`,
+        variant: 'success',
+      });
+    },
+    [pushToast],
+  );
+
+  const confirmFreshWorkspaceAfterCorruption = useCallback(async () => {
+    const fresh = createDefaultState();
+    await defaultStorage.clear();
+    persistenceLockedRef.current = false;
+    skipNextSaveRef.current = true;
+    setStorageRecovery(null);
+    setStorageNotice(null);
+    setState(fresh);
+    if (defaultStorage.saveDetailed) {
+      await defaultStorage.saveDetailed(fresh, { skipConflictMerge: true });
+    } else {
+      await defaultStorage.save(fresh);
+    }
+    pushToast({
+      title: 'Fresh workspace ready',
+      description: 'Corrupted storage was cleared after your confirmation.',
+      variant: 'info',
+    });
+  }, [pushToast]);
+
+  const retryStorageLoad = useCallback(async () => {
+    await hydrateFromStorage(false);
+  }, [hydrateFromStorage]);
+
   const resetAllData = useCallback(async () => {
     const fresh = createDefaultState();
     await defaultStorage.clear();
+    persistenceLockedRef.current = false;
+    skipNextSaveRef.current = true;
+    setStorageRecovery(null);
+    setStorageNotice(null);
     setState(fresh);
     pushToast({
       title: 'Workspace reset',
@@ -842,6 +1042,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       isHydrated,
+      storageRecovery,
+      storageNotice,
+      dismissStorageNotice,
+      recoverFromBackupState,
+      confirmFreshWorkspaceAfterCorruption,
+      retryStorageLoad,
       todayKey,
       activeView,
       openApp,
@@ -888,6 +1094,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       isHydrated,
+      storageRecovery,
+      storageNotice,
+      dismissStorageNotice,
+      recoverFromBackupState,
+      confirmFreshWorkspaceAfterCorruption,
+      retryStorageLoad,
       todayKey,
       activeView,
       openApp,

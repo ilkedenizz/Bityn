@@ -19,6 +19,7 @@ import {
   buildWeeklyTrendSeries,
   calculateHabitStats,
   calculateWindowCompletionRate,
+  countActiveCompletions,
 } from '../utils/analytics';
 import { calculateOverallStreak, formatStreakUnit } from '../utils/streaks';
 import { describeSchedule } from '../utils/dates';
@@ -36,18 +37,37 @@ export function StatisticsPage() {
   );
 
   const overallStreak = useMemo(
-    () => calculateOverallStreak(state.completions, todayKey),
-    [state.completions, todayKey],
+    () => calculateOverallStreak(state.completions, todayKey, state.habits),
+    [state.completions, todayKey, state.habits],
+  );
+
+  const activeTotalCompletions = useMemo(
+    () => countActiveCompletions(state.habits, state.completions, todayKey),
+    [state.habits, state.completions, todayKey],
   );
 
   const overallRate30 = useMemo(
-    () => calculateWindowCompletionRate(state.habits, state.completions, 30, todayKey),
-    [state.habits, state.completions, todayKey],
+    () =>
+      calculateWindowCompletionRate(
+        state.habits,
+        state.completions,
+        30,
+        todayKey,
+        state.preferences.weekStartsOn,
+      ),
+    [state.habits, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   const dailySeries = useMemo(
-    () => buildDailyTrendSeries(state.habits, state.completions, 14, todayKey),
-    [state.habits, state.completions, todayKey],
+    () =>
+      buildDailyTrendSeries(
+        state.habits,
+        state.completions,
+        14,
+        todayKey,
+        state.preferences.weekStartsOn,
+      ),
+    [state.habits, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   const weeklySeries = useMemo(
@@ -63,8 +83,15 @@ export function StatisticsPage() {
   );
 
   const monthlySeries = useMemo(
-    () => buildMonthlyTrendSeries(state.habits, state.completions, 6, todayKey),
-    [state.habits, state.completions, todayKey],
+    () =>
+      buildMonthlyTrendSeries(
+        state.habits,
+        state.completions,
+        6,
+        todayKey,
+        state.preferences.weekStartsOn,
+      ),
+    [state.habits, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   const weekdayDistribution = useMemo(
@@ -73,8 +100,9 @@ export function StatisticsPage() {
         state.completions,
         state.preferences.weekStartsOn,
         todayKey,
+        state.habits,
       ),
-    [state.completions, state.preferences.weekStartsOn, todayKey],
+    [state.completions, state.preferences.weekStartsOn, todayKey, state.habits],
   );
 
   const habitBreakdown = useMemo(
@@ -155,7 +183,7 @@ export function StatisticsPage() {
             Total completions
           </div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)]">
-            {state.completions.length.toLocaleString()}
+            {activeTotalCompletions.toLocaleString()}
           </div>
           <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">Verified logs</div>
         </div>

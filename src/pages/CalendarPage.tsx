@@ -83,8 +83,21 @@ export function CalendarPage() {
   );
 
   const dayClassification = useMemo(
-    () => classifyDayHabits(state.habits, state.completions, selectedDate, todayKey),
-    [state.habits, state.completions, selectedDate, todayKey],
+    () =>
+      classifyDayHabits(
+        state.habits,
+        state.completions,
+        selectedDate,
+        todayKey,
+        state.preferences.weekStartsOn,
+      ),
+    [
+      state.habits,
+      state.completions,
+      selectedDate,
+      todayKey,
+      state.preferences.weekStartsOn,
+    ],
   );
 
   const weekdayHeaders = useMemo(
@@ -595,7 +608,7 @@ export function CalendarPage() {
                     </p>
                   ) : (
                     <div className="divide-y divide-[var(--border-muted)] border-t border-b border-[var(--border-muted)]">
-                      {dayClassification.notCompleted.map(({ habit }) => (
+                      {dayClassification.notCompleted.map(({ habit, weekProgress }) => (
                         <div
                           key={habit.id}
                           className="flex items-center justify-between gap-2 py-2"
@@ -615,6 +628,9 @@ export function CalendarPage() {
                               </p>
                               <p className="font-mono text-[10px] text-[var(--text-muted)]">
                                 {describeSchedule(habit)}
+                                {weekProgress
+                                  ? ` · ${weekProgress.count}/${weekProgress.target} wk`
+                                  : ''}
                               </p>
                             </div>
                           </button>
@@ -642,7 +658,7 @@ export function CalendarPage() {
                     </div>
                     <div className="divide-y divide-[var(--border-muted)] border-t border-b border-[var(--border-muted)]">
                       {dayClassification.notScheduled.map(
-                        ({ habit, beforeCreation, createdDate }) => (
+                        ({ habit, beforeCreation, createdDate, weeklyGoalMet, weekProgress }) => (
                           <div
                             key={habit.id}
                             className="flex items-center justify-between gap-2 py-2"
@@ -663,7 +679,9 @@ export function CalendarPage() {
                                 <p className="font-mono text-[10px] text-[var(--text-muted)]">
                                   {beforeCreation
                                     ? `Created ${createdDate}`
-                                    : `${describeSchedule(habit)} · Off-schedule`}
+                                    : weeklyGoalMet && weekProgress
+                                      ? `Weekly goal met (${weekProgress.count}/${weekProgress.target} wk)`
+                                      : `${describeSchedule(habit)} · Off-schedule`}
                                 </p>
                               </div>
                             </button>

@@ -12,7 +12,11 @@ import {
   GRAPH_PALETTES,
   PROFILE_CARD_THEMES,
 } from '../domain/constants';
-import { buildContributionGrid, type ContributionGrid } from './analytics';
+import {
+  buildContributionGrid,
+  countActiveCompletions,
+  type ContributionGrid,
+} from './analytics';
 import { calculateOverallStreak } from './streaks';
 import { getLocalDateKey } from './dates';
 import { isValidAvatarDataUrl } from './avatar';
@@ -73,7 +77,12 @@ export function buildShareableProfileData(
 ): ShareableProfileData {
   const privacy = getProfilePrivacy(state.profile);
   const activeHabits = state.habits.filter((h) => !h.archived);
-  const streak = calculateOverallStreak(state.completions, todayKey);
+  const streak = calculateOverallStreak(state.completions, todayKey, state.habits);
+  const activeCompletionsCount = countActiveCompletions(
+    state.habits,
+    state.completions,
+    todayKey,
+  );
   const unlocked = achievements.filter((a) => a.unlocked);
 
   const joinedLabel = new Date(state.profile.joinedAt).toLocaleDateString('en-US', {
@@ -82,7 +91,7 @@ export function buildShareableProfileData(
   });
 
   const totalHabits = privacy.showTotalHabits ? activeHabits.length : null;
-  const totalCompletions = privacy.showTotalCompletions ? state.completions.length : null;
+  const totalCompletions = privacy.showTotalCompletions ? activeCompletionsCount : null;
   const currentStreak = privacy.showCurrentStreak ? streak.current : null;
   const longestStreak = privacy.showLongestStreak ? streak.longest : null;
   const unlockedAchievementsCount = privacy.showAchievements ? unlocked.length : null;

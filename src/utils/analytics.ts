@@ -35,6 +35,243 @@ export interface ContributionGrid {
   maxDailyCount: number;
 }
 
+export interface WeeklyHabitProgress {
+  count: number;
+  target: number;
+  goalMet: boolean;
+  weekStart: string;
+  weekEnd: string;
+}
+
+export interface PeriodCompletionMetrics {
+  /** Scheduled/goal-capped completions (always 0 <= completed <= expected) */
+  completed: number;
+  /** Expected scheduled/prorated goal slots across active habits */
+  expected: number;
+  /** Raw deduplicated completions across active habits in the period (for volume display) */
+  rawCompleted: number;
+  /** Completion rate percentage strictly bounded in 0..100 */
+  rate: number;
+}
+
+/**
+ * Counts verified, non-future completion records strictly belonging to active (non-archived) habits.
+ */
+export function countActiveCompletions(
+  habits: Habit[],
+  completions: CompletionRecord[],
+  todayKey: string = getLocalDateKey(),
+): number {
+  const activeHabitIds = new Set(habits.filter((h) => !h.archived).map((h) => h.id));
+  const seen = new Set<string>();
+  for (const c of completions) {
+    if (!activeHabitIds.has(c.habitId)) continue;
+    if (!isValidDateKey(c.date) || isFutureDate(c.date, todayKey)) continue;
+    seen.add(`${c.habitId}::${c.date}`);
+  }
+  return seen.size;
+}
+
+/**
+ * Computes a weekly-goal habit's completion progress within the calendar week
+ * containing `dateKey` (respecting `weekStartsOn` and excluding future/pre-creation dates).
+ */
+export function getWeeklyHabitProgressForDate(
+  habit: Habit,
+  completions: CompletionRecord[],
+  dateKey: string,
+  weekStartsOn: 0 | 1 = 1,
+  todayKey: string = getLocalDateKey(),
+): WeeklyHabitProgress {
+  const target = Math.max(1, Math.min(7, habit.schedule.weeklyTarget ?? 3));
+  const weekStart = getWeekStartKey(dateKey, weekStartsOn);
+  const weekEnd = addDays(weekStart, 6);
+  const effectiveEnd = weekEnd > todayKey ? todayKey : weekEnd;
+  const createdKey = toLocalDateKey(habit.createdAt);
+
+  const uniqueDates = new Set<string>();
+  for (const c of completions) {
+    if (c.habitId !== habit.id) continue;
+    if (!isValidDateKey(c.date)) continue;
+    if (c.date < weekStart || c.date > effectiveEnd) continue;
+    if (c.date < createdKey) continue;
+    uniqueDates.add(c.date);
+  }
+
+  const count = uniqueDates.size;
+  return {
+    count,
+    target,
+    goalMet: count >= target,
+    weekStart,
+    weekEnd,
+  };
+}
+
+/**
+ * Returns true if `habit` is a weekly-goal habit whose weekly target is already satisfied
+ * in the calendar week containing `dateKey`.
+ */
+export function isWeeklyHabitGoalMetForDate(
+  habit: Habit,
+  completions: CompletionRecord[],
+  dateKey: string,
+  weekStartsOn: 0 | 1 = 1,
+  todayKey: string = getLocalDateKey(),
+): boolean {
+  if (habit.schedule.type !== 'weekly') return false;
+  return getWeeklyHabitProgressForDate(habit, completions, dateKey, weekStartsOn, todayKey).goalMet;
+}
+
+/**
+ * Centralized single-source-of-truth period completion calculator.
+ *
+ * Guarantees:
+ * - Strictly excludes archived habits and unknown habitIds from both numerator & denominator.
+ * - Excludes future dates (> todayKey) and pre-creation dates (< habit.createdAt).
+ * - Deduplicates completions strictly by (habitId, date).
+ * - For `daily` & `weekdays`: counts only scheduled-day completions so off-schedule bonus logs
+ *   never inflate adherence rates or mask missed scheduled days.
+ * - For `weekly`: evaluates per calendar-week slice (respecting `weekStartsOn`), prorating
+ *   partial weeks cleanly and capping each week slice at its expected target so overachievement
+ *   in one week or habit never masks misses elsewhere.
+ * - Rate is strictly bounded in 0..100.
+ */
+export function calculatePeriodCompletionMetrics(
+  habits: Habit[],
+  completions: CompletionRecord[],
+  dateKeys: string[],
+  options: {
+    todayKey?: string;
+    weekStartsOn?: 0 | 1;
+  } = {},
+): PeriodCompletionMetrics {
+  const { todayKey = getLocalDateKey(), weekStartsOn = 1 } = options;
+  const activeHabits = habits.filter((h) => !h.archived);
+  if (activeHabits.length === 0 || dateKeys.length === 0) {
+    return { completed: 0, expected: 0, rawCompleted: 0, rate: 0 };
+  }
+
+  const elapsedDates = Array.from(
+    new Set(dateKeys.filter((d) => isValidDateKey(d) && !isFutureDate(d, todayKey))),
+  ).sort();
+
+  if (elapsedDates.length === 0) {
+    return { completed: 0, expected: 0, rawCompleted: 0, rate: 0 };
+  }
+
+  const minDate = elapsedDates[0];
+  const maxDate = elapsedDates[elapsedDates.length - 1];
+  const elapsedDateSet = new Set(elapsedDates);
+  const activeHabitMap = new Map(activeHabits.map((h) => [h.id, h]));
+
+  // Deduplicate active-habit completions within elapsedDates (non-future & >= createdAt)
+  const completionLookup = new Set<string>();
+  let rawCompleted = 0;
+
+  for (const c of completions) {
+    const habit = activeHabitMap.get(c.habitId);
+    if (!habit) continue;
+    if (!isValidDateKey(c.date) || c.date < minDate || c.date > maxDate) continue;
+    if (!elapsedDateSet.has(c.date)) continue;
+    const createdKey = toLocalDateKey(habit.createdAt);
+    if (c.date < createdKey) continue;
+
+    const pair = `${c.habitId}::${c.date}`;
+    if (completionLookup.has(pair)) continue;
+    completionLookup.add(pair);
+    rawCompleted += 1;
+  }
+
+  let expected = 0;
+  let completed = 0;
+
+  for (const habit of activeHabits) {
+    const createdKey = toLocalDateKey(habit.createdAt);
+    const activeDates = elapsedDates.filter((d) => d >= createdKey);
+    if (activeDates.length === 0) continue;
+
+    if (habit.schedule.type === 'weekly') {
+      const targetPerWeek = Math.max(1, Math.min(7, habit.schedule.weeklyTarget ?? 3));
+
+      // Group active dates by calendar week (respecting weekStartsOn)
+      const weekBuckets = new Map<string, string[]>();
+      for (const date of activeDates) {
+        const ws = getWeekStartKey(date, weekStartsOn);
+        const list = weekBuckets.get(ws);
+        if (list) list.push(date);
+        else weekBuckets.set(ws, [date]);
+      }
+
+      for (const [weekStart, bucketDates] of weekBuckets.entries()) {
+        const bucketCompleted = bucketDates.filter((d) =>
+          completionLookup.has(`${habit.id}::${d}`),
+        ).length;
+
+        let bucketExpected: number;
+        let bucketCredited: number;
+
+        if (bucketDates.length >= 7) {
+          bucketExpected = targetPerWeek;
+          bucketCredited = Math.min(bucketCompleted, bucketExpected);
+        } else {
+          // Prorate partial week (month/year boundary, in-progress week, or mid-week creation)
+          bucketExpected = Math.min(
+            bucketDates.length,
+            Math.round((bucketDates.length / 7) * targetPerWeek),
+          );
+          if (bucketExpected === 0 && bucketCompleted > 0) {
+            bucketExpected = Math.min(bucketDates.length, bucketCompleted);
+          }
+
+          // Check the full calendar week across month/year boundaries so a user who
+          // satisfied their weekly goal across Dec 29..Jan 4 is never penalized in Dec or Jan!
+          const fullWeekProgress = getWeeklyHabitProgressForDate(
+            habit,
+            completions,
+            weekStart,
+            weekStartsOn,
+            todayKey,
+          );
+          const weekEnd = addDays(weekStart, 6);
+          const isBoundarySlice = weekEnd <= todayKey && createdKey <= weekStart;
+
+          if (fullWeekProgress.goalMet) {
+            bucketCredited = bucketExpected;
+          } else if (isBoundarySlice && bucketExpected > 0) {
+            bucketCredited = Math.min(
+              bucketExpected,
+              Math.max(
+                bucketCompleted,
+                Math.round((fullWeekProgress.count / targetPerWeek) * bucketExpected),
+              ),
+            );
+          } else {
+            bucketCredited = Math.min(bucketCompleted, bucketExpected);
+          }
+        }
+
+        expected += bucketExpected;
+        completed += bucketCredited;
+      }
+    } else {
+      for (const date of activeDates) {
+        if (isHabitScheduledOnDate(habit, date)) {
+          expected += 1;
+          if (completionLookup.has(`${habit.id}::${date}`)) {
+            completed += 1;
+          }
+        }
+      }
+    }
+  }
+
+  const rate =
+    expected > 0 ? Math.min(100, Math.max(0, Math.round((completed / expected) * 100))) : 0;
+
+  return { completed, expected, rawCompleted, rate };
+}
+
 /**
  * Computes intensity level 0..4 from completion count and reference scale.
  */
@@ -89,12 +326,10 @@ export function buildContributionGrid(
     rangeEnd = `${period}-12-31`;
   }
 
-  // Align grid to complete week columns
   const gridStart = getWeekStartKey(rangeStart, weekStartsOn);
   const endWeekStart = getWeekStartKey(rangeEnd, weekStartsOn);
   const gridEnd = addDays(endWeekStart, 6);
 
-  // Map date -> completed habit IDs (strictly active valid habits and non-future valid dates)
   const byDate = new Map<string, string[]>();
   for (const record of completions) {
     if (!isValidDateKey(record.date)) continue;
@@ -110,7 +345,6 @@ export function buildContributionGrid(
 
   const allDates = getDateRangeKeys(gridStart, gridEnd);
 
-  // Determine dynamic reference scale for intensity
   let maxDailyCount = 0;
   for (const date of allDates) {
     if (date < rangeStart || date > rangeEnd) continue;
@@ -178,9 +412,7 @@ export interface HabitContributionDay {
   date: string; // YYYY-MM-DD
   completed: boolean;
   scheduled: boolean;
-  /** 0 = empty, 1..4 = habit-specific momentum/consistency intensity */
   level: 0 | 1 | 2 | 3 | 4;
-  /** Trailing 7-day completion count for this habit on this date */
   rolling7Count: number;
   isFuture: boolean;
   isToday: boolean;
@@ -201,15 +433,9 @@ function computeMonthLabels(
   rangeStart: string,
   rangeEnd: string,
 ): Array<{ weekIndex: number; label: string }> {
-  // Compute month labels aligned to the week column where a new month begins.
-  // When a rolling range spans two years, tag year transitions (e.g. "Dec '25", "Jan '26")
-  // so identical month names in consecutive years are never confused.
   const spansMultipleYears = rangeStart.slice(0, 4) !== rangeEnd.slice(0, 4);
   const monthLabels: Array<{ weekIndex: number; label: string }> = [];
 
-  // If week 0 is a partial starting month and the next month's 1st arrives within
-  // 3 columns, skip the cramped week-0 label (matching GitHub's contribution graph)
-  // so labels like "Dec '25" and "Jan '26" never visually overlap.
   const week0HasFirst =
     weeks[0]?.some((d) => d.isInRange && d.date.endsWith('-01')) ?? false;
   const firstNextMonthWeek = weeks.findIndex(
@@ -255,9 +481,6 @@ function computeMonthLabels(
 
 /**
  * Builds an independent contribution graph strictly isolated to a single habit.
- * Completions belonging to other habits are completely ignored.
- * Intensity levels (1..4) reflect this habit's own trailing 7-day consistency
- * on each completed day so color tones deepen with momentum.
  */
 export function buildHabitContributionGrid(
   habit: Habit,
@@ -291,7 +514,6 @@ export function buildHabitContributionGrid(
   const endWeekStart = getWeekStartKey(rangeEnd, weekStartsOn);
   const gridEnd = addDays(endWeekStart, 6);
 
-  // Strictly isolate completion dates for this habitId only, excluding invalid & future dates
   const completedDates = new Set<string>();
   for (const c of completions) {
     if (c.habitId !== habit.id) continue;
@@ -317,13 +539,11 @@ export function buildHabitContributionGrid(
 
       if (completed) {
         totalCompletions += 1;
-        // Count how many times THIS habit was completed in the 7-day window ending on `date`
         for (let offset = 0; offset < 7; offset++) {
           if (completedDates.has(addDays(date, -offset))) {
             rolling7Count += 1;
           }
         }
-        // Normalize against habit's weekly target or 7 days
         const denom =
           habit.schedule.type === 'weekly'
             ? Math.max(1, habit.schedule.weeklyTarget ?? 3)
@@ -364,9 +584,6 @@ export function buildHabitContributionGrid(
   };
 }
 
-/**
- * Computes selectable years specifically for a single habit.
- */
 export function getHabitAvailableYears(
   habit: Habit,
   completions: CompletionRecord[],
@@ -388,17 +605,15 @@ export function getHabitAvailableYears(
   return Array.from(years).sort((a, b) => b - a);
 }
 
-/**
- * Habit-specific daily, weekly, and monthly trend series strictly isolated to one habit.
- */
 export function buildHabitDailySeries(
   habit: Habit,
   completions: CompletionRecord[],
   days: number = 14,
   todayKey: string = getLocalDateKey(),
+  weekStartsOn: 0 | 1 = 1,
 ) {
   const habitCompletions = completions.filter((c) => c.habitId === habit.id);
-  return buildDailyTrendSeries([habit], habitCompletions, days, todayKey);
+  return buildDailyTrendSeries([habit], habitCompletions, days, todayKey, weekStartsOn);
 }
 
 export function buildHabitWeeklySeries(
@@ -417,14 +632,12 @@ export function buildHabitMonthlySeries(
   completions: CompletionRecord[],
   monthsCount: number = 6,
   todayKey: string = getLocalDateKey(),
+  weekStartsOn: 0 | 1 = 1,
 ) {
   const habitCompletions = completions.filter((c) => c.habitId === habit.id);
-  return buildMonthlyTrendSeries([habit], habitCompletions, monthsCount, todayKey);
+  return buildMonthlyTrendSeries([habit], habitCompletions, monthsCount, todayKey, weekStartsOn);
 }
 
-/**
- * Computes available selectable years from completions + current year.
- */
 export function getAvailableYears(
   completions: CompletionRecord[],
   todayKey: string = getLocalDateKey(),
@@ -441,35 +654,93 @@ export function getAvailableYears(
 }
 
 /**
- * Calculates how many scheduled habit slots existed on a date, and how many were completed.
+ * Calculates daily habit completion summary with weekly-goal awareness:
+ * - Excludes archived habits from both numerator and denominator.
+ * - For a `weekly` habit whose weekly target is ALREADY met in `dateKey`'s calendar week
+ *   and that was not logged on `dateKey`, classifies it as a satisfied rest day
+ *   (`goalMetWeeklyHabits`) so the user is never penalized on rest days.
  */
 export function getDayCompletionSummary(
   habits: Habit[],
   completions: CompletionRecord[],
   dateKey: string,
+  options: {
+    weekStartsOn?: 0 | 1;
+    todayKey?: string;
+  } = {},
 ): {
   scheduledHabits: Habit[];
+  goalMetWeeklyHabits: Habit[];
   completedHabitIds: Set<string>;
   completedScheduledCount: number;
   totalCompletions: number;
   rate: number;
 } {
+  const weekStartsOn = options.weekStartsOn ?? 1;
+  const effectiveTodayKey =
+    options.todayKey ??
+    (() => {
+      const localToday = getLocalDateKey();
+      return dateKey > localToday ? dateKey : localToday;
+    })();
+
   const activeHabits = habits.filter((h) => !h.archived);
-  const scheduledHabits = activeHabits.filter((h) => isHabitScheduledOnDate(h, dateKey));
+  const activeHabitIds = new Set(activeHabits.map((h) => h.id));
+
   const completedHabitIds = new Set(
-    completions.filter((c) => c.date === dateKey).map((c) => c.habitId),
+    completions
+      .filter(
+        (c) =>
+          c.date === dateKey &&
+          activeHabitIds.has(c.habitId) &&
+          !isFutureDate(c.date, effectiveTodayKey),
+      )
+      .map((c) => c.habitId),
   );
+
+  const scheduledHabits: Habit[] = [];
+  const goalMetWeeklyHabits: Habit[] = [];
+
+  for (const habit of activeHabits) {
+    if (!isHabitScheduledOnDate(habit, dateKey)) continue;
+
+    if (habit.schedule.type === 'weekly') {
+      const doneOnDate = completedHabitIds.has(habit.id);
+      if (doneOnDate) {
+        scheduledHabits.push(habit);
+      } else {
+        const progress = getWeeklyHabitProgressForDate(
+          habit,
+          completions,
+          dateKey,
+          weekStartsOn,
+          effectiveTodayKey,
+        );
+        if (progress.goalMet) {
+          goalMetWeeklyHabits.push(habit);
+        } else {
+          scheduledHabits.push(habit);
+        }
+      }
+    } else {
+      scheduledHabits.push(habit);
+    }
+  }
+
   const completedScheduledCount = scheduledHabits.filter((h) =>
     completedHabitIds.has(h.id),
   ).length;
 
   const rate =
     scheduledHabits.length > 0
-      ? Math.round((completedScheduledCount / scheduledHabits.length) * 100)
-      : 0;
+      ? Math.min(100, Math.round((completedScheduledCount / scheduledHabits.length) * 100))
+      : goalMetWeeklyHabits.length > 0
+        ? 100
+        : 0;
 
   return {
     scheduledHabits,
+    goalMetWeeklyHabits,
     completedHabitIds,
     completedScheduledCount,
     totalCompletions: completedHabitIds.size,
@@ -479,60 +750,26 @@ export function getDayCompletionSummary(
 
 /**
  * Computes completion rate for a rolling window of N days ending on todayKey.
- * Handles daily, weekdays, and weekly-goal habits accurately.
+ * Delegates to the centralized `calculatePeriodCompletionMetrics`.
  */
 export function calculateWindowCompletionRate(
   habits: Habit[],
   completions: CompletionRecord[],
   days: number,
   todayKey: string = getLocalDateKey(),
+  weekStartsOn: 0 | 1 = 1,
 ): { completed: number; expected: number; rate: number } {
-  const activeHabits = habits.filter((h) => !h.archived);
-  if (activeHabits.length === 0) {
-    return { completed: 0, expected: 0, rate: 0 };
-  }
-
   const startKey = addDays(todayKey, -(days - 1));
   const dateKeys = getDateRangeKeys(startKey, todayKey);
-  const completionLookup = new Set(
-    completions
-      .filter((c) => c.date >= startKey && c.date <= todayKey)
-      .map((c) => `${c.habitId}::${c.date}`),
-  );
-
-  let expected = 0;
-  let completed = 0;
-
-  for (const habit of activeHabits) {
-    const createdKey = toLocalDateKey(habit.createdAt);
-    const activeDates = dateKeys.filter((d) => d >= createdKey);
-    if (activeDates.length === 0) continue;
-
-    if (habit.schedule.type === 'weekly') {
-      const targetPerWeek = habit.schedule.weeklyTarget ?? 3;
-      const proratedExpected = Math.max(
-        1,
-        Math.round((activeDates.length / 7) * targetPerWeek),
-      );
-      const habitCompleted = activeDates.filter((d) =>
-        completionLookup.has(`${habit.id}::${d}`),
-      ).length;
-      expected += proratedExpected;
-      completed += Math.min(habitCompleted, proratedExpected);
-    } else {
-      for (const date of activeDates) {
-        if (isHabitScheduledOnDate(habit, date)) {
-          expected += 1;
-          if (completionLookup.has(`${habit.id}::${date}`)) {
-            completed += 1;
-          }
-        }
-      }
-    }
-  }
-
-  const rate = expected > 0 ? Math.min(100, Math.round((completed / expected) * 100)) : 0;
-  return { completed, expected, rate };
+  const metrics = calculatePeriodCompletionMetrics(habits, completions, dateKeys, {
+    todayKey,
+    weekStartsOn,
+  });
+  return {
+    completed: metrics.completed,
+    expected: metrics.expected,
+    rate: metrics.rate,
+  };
 }
 
 /**
@@ -549,8 +786,8 @@ export function calculateHabitStats(
   );
   const streak = calculateHabitStreak(habit, completions, todayKey, weekStartsOn);
 
-  const last7 = calculateWindowCompletionRate([habit], completions, 7, todayKey);
-  const last30 = calculateWindowCompletionRate([habit], completions, 30, todayKey);
+  const last7 = calculateWindowCompletionRate([habit], completions, 7, todayKey, weekStartsOn);
+  const last30 = calculateWindowCompletionRate([habit], completions, 30, todayKey, weekStartsOn);
 
   const createdKey = toLocalDateKey(habit.createdAt);
   const daysSinceCreated = Math.max(1, diffDays(createdKey, todayKey) + 1);
@@ -559,6 +796,7 @@ export function calculateHabitStats(
     completions,
     Math.min(daysSinceCreated, 365),
     todayKey,
+    weekStartsOn,
   );
 
   const weekDates = getWeekDates(todayKey, weekStartsOn);
@@ -585,12 +823,14 @@ export function calculateHabitStats(
 
 /**
  * Daily trend points over the last N days for Recharts visualization.
+ * Respects weekly-goal rest days so goal-met weekly habits don't drag down daily rate.
  */
 export function buildDailyTrendSeries(
   habits: Habit[],
   completions: CompletionRecord[],
   days: number = 14,
   todayKey: string = getLocalDateKey(),
+  weekStartsOn: 0 | 1 = 1,
 ): Array<{
   date: string;
   label: string;
@@ -601,7 +841,10 @@ export function buildDailyTrendSeries(
   const startKey = addDays(todayKey, -(days - 1));
   const keys = getDateRangeKeys(startKey, todayKey);
   return keys.map((date) => {
-    const summary = getDayCompletionSummary(habits, completions, date);
+    const summary = getDayCompletionSummary(habits, completions, date, {
+      weekStartsOn,
+      todayKey,
+    });
     const parsed = parseDateKey(date);
     return {
       date,
@@ -615,6 +858,8 @@ export function buildDailyTrendSeries(
 
 /**
  * Weekly trend points over the last N weeks.
+ * Uses the centralized `calculatePeriodCompletionMetrics` so archived/off-schedule
+ * completions cannot inflate rates and rates never exceed 100%.
  */
 export function buildWeeklyTrendSeries(
   habits: Habit[],
@@ -637,32 +882,18 @@ export function buildWeeklyTrendSeries(
     const effectiveEnd = end > todayKey ? todayKey : end;
     const weekDays = getDateRangeKeys(start, effectiveEnd);
 
-    const weekCompletions = completions.filter(
-      (c) => c.date >= start && c.date <= effectiveEnd,
-    );
+    const metrics = calculatePeriodCompletionMetrics(habits, completions, weekDays, {
+      todayKey,
+      weekStartsOn,
+    });
 
-    const activeHabits = habits.filter((h) => !h.archived);
-    let expected = 0;
-    for (const habit of activeHabits) {
-      const createdKey = toLocalDateKey(habit.createdAt);
-      const activeDaysInWeek = weekDays.filter((d) => d >= createdKey);
-      if (activeDaysInWeek.length === 0) continue;
-      if (habit.schedule.type === 'weekly') {
-        expected += Math.min(habit.schedule.weeklyTarget ?? 3, activeDaysInWeek.length);
-      } else {
-        expected += activeDaysInWeek.filter((d) => isHabitScheduledOnDate(habit, d)).length;
-      }
-    }
-
-    const completed = weekCompletions.length;
-    const rate = expected > 0 ? Math.min(100, Math.round((completed / expected) * 100)) : 0;
     const parsed = parseDateKey(start);
 
     series.push({
       weekStart: start,
       label: `${MONTH_SHORT_NAMES[parsed.getMonth()]} ${parsed.getDate()}`,
-      completed,
-      rate,
+      completed: metrics.rawCompleted,
+      rate: metrics.rate,
     });
   }
 
@@ -671,12 +902,15 @@ export function buildWeeklyTrendSeries(
 
 /**
  * Monthly summary for the last N months.
+ * Uses the centralized `calculatePeriodCompletionMetrics` for consistent numerator/denominator
+ * across archived, weekly, weekdays, and daily habits.
  */
 export function buildMonthlyTrendSeries(
   habits: Habit[],
   completions: CompletionRecord[],
   monthsCount: number = 6,
   todayKey: string = getLocalDateKey(),
+  weekStartsOn: 0 | 1 = 1,
 ): Array<{
   monthKey: string;
   label: string;
@@ -685,6 +919,7 @@ export function buildMonthlyTrendSeries(
   rate: number;
 }> {
   const today = parseDateKey(todayKey);
+  const activeHabitIds = new Set(habits.filter((h) => !h.archived).map((h) => h.id));
   const series = [];
 
   for (let i = monthsCount - 1; i >= 0; i--) {
@@ -693,36 +928,26 @@ export function buildMonthlyTrendSeries(
     const month = d.getMonth();
     const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
     const allMonthDates = getMonthDateKeys(year, month).filter((k) => k <= todayKey);
-    const monthCompletions = completions.filter(
-      (c) => c.date.startsWith(monthKey) && !isFutureDate(c.date, todayKey),
-    );
-    const activeDays = new Set(monthCompletions.map((c) => c.date)).size;
 
-    const activeHabits = habits.filter((h) => !h.archived);
-    let expected = 0;
-    for (const habit of activeHabits) {
-      const createdKey = toLocalDateKey(habit.createdAt);
-      const validDates = allMonthDates.filter((k) => k >= createdKey);
-      if (validDates.length === 0) continue;
-      if (habit.schedule.type === 'weekly') {
-        expected += Math.max(
-          1,
-          Math.round((validDates.length / 7) * (habit.schedule.weeklyTarget ?? 3)),
-        );
-      } else {
-        expected += validDates.filter((k) => isHabitScheduledOnDate(habit, k)).length;
+    const metrics = calculatePeriodCompletionMetrics(habits, completions, allMonthDates, {
+      todayKey,
+      weekStartsOn,
+    });
+
+    const activeDaySet = new Set<string>();
+    for (const c of completions) {
+      if (!activeHabitIds.has(c.habitId)) continue;
+      if (c.date.startsWith(monthKey) && !isFutureDate(c.date, todayKey)) {
+        activeDaySet.add(c.date);
       }
     }
-
-    const rate =
-      expected > 0 ? Math.min(100, Math.round((monthCompletions.length / expected) * 100)) : 0;
 
     series.push({
       monthKey,
       label: `${MONTH_SHORT_NAMES[month]} '${String(year).slice(2)}`,
-      completed: monthCompletions.length,
-      activeDays,
-      rate,
+      completed: metrics.rawCompleted,
+      activeDays: activeDaySet.size,
+      rate: metrics.rate,
     });
   }
 
@@ -731,11 +956,13 @@ export function buildMonthlyTrendSeries(
 
 /**
  * Distribution of completions by day of week (Mon..Sun or Sun..Sat).
+ * When `habits` is provided, strictly filters out archived/unknown habit completions.
  */
 export function buildWeekdayDistribution(
   completions: CompletionRecord[],
   weekStartsOn: 0 | 1 = 1,
   todayKey: string = getLocalDateKey(),
+  habits?: Habit[],
 ): Array<{ weekday: WeekdayIndex; label: string; count: number }> {
   const counts = new Map<WeekdayIndex, number>([
     [0, 0],
@@ -747,8 +974,14 @@ export function buildWeekdayDistribution(
     [6, 0],
   ]);
 
+  const activeHabitIds = habits
+    ? new Set(habits.filter((h) => !h.archived).map((h) => h.id))
+    : null;
+
   for (const record of completions) {
+    if (!isValidDateKey(record.date)) continue;
     if (isFutureDate(record.date, todayKey)) continue;
+    if (activeHabitIds && !activeHabitIds.has(record.habitId)) continue;
     const wd = getWeekday(record.date);
     counts.set(wd, (counts.get(wd) ?? 0) + 1);
   }

@@ -15,6 +15,7 @@ import { useApp } from '../context/AppContext';
 import {
   calculateHabitStats,
   calculateWindowCompletionRate,
+  countActiveCompletions,
   getDayCompletionSummary,
 } from '../utils/analytics';
 import {
@@ -53,25 +54,39 @@ export function DashboardPage() {
   );
 
   const todaySummary = useMemo(
-    () => getDayCompletionSummary(state.habits, state.completions, todayKey),
-    [state.habits, state.completions, todayKey],
+    () =>
+      getDayCompletionSummary(state.habits, state.completions, todayKey, {
+        weekStartsOn: state.preferences.weekStartsOn,
+        todayKey,
+      }),
+    [state.habits, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   const overallStreak = useMemo(
-    () => calculateOverallStreak(state.completions, todayKey),
-    [state.completions, todayKey],
+    () => calculateOverallStreak(state.completions, todayKey, state.habits),
+    [state.completions, todayKey, state.habits],
   );
 
   const weeklyRate = useMemo(
-    () => calculateWindowCompletionRate(state.habits, state.completions, 7, todayKey),
-    [state.habits, state.completions, todayKey],
+    () =>
+      calculateWindowCompletionRate(
+        state.habits,
+        state.completions,
+        7,
+        todayKey,
+        state.preferences.weekStartsOn,
+      ),
+    [state.habits, state.completions, todayKey, state.preferences.weekStartsOn],
   );
 
   // Real 7-day daily rhythm strip (today - 6 through today)
   const sevenDayRhythm = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => {
       const date = addDays(todayKey, i - 6);
-      const summary = getDayCompletionSummary(state.habits, state.completions, date);
+      const summary = getDayCompletionSummary(state.habits, state.completions, date, {
+        weekStartsOn: state.preferences.weekStartsOn,
+        todayKey,
+      });
       const wd = getWeekday(date);
       return {
         date,
@@ -82,12 +97,11 @@ export function DashboardPage() {
         isToday: date === todayKey,
       };
     });
-  }, [state.habits, state.completions, todayKey]);
+  }, [state.habits, state.completions, todayKey, state.preferences.weekStartsOn]);
 
-  const scheduledTodayHabits = useMemo(
-    () => activeHabits.filter((h) => isHabitScheduledOnDate(h, todayKey)),
-    [activeHabits, todayKey],
-  );
+  // Scheduled habits for Today's Focus (weekly habits that already hit their weekly goal are excluded)
+  const scheduledTodayHabits = todaySummary.scheduledHabits;
+  const goalMetWeeklyHabits = todaySummary.goalMetWeeklyHabits;
 
   const pendingTodayCount = useMemo(
     () =>
@@ -121,19 +135,24 @@ export function DashboardPage() {
     return map;
   }, [activeHabits, state.completions, todayKey, state.preferences.weekStartsOn]);
 
+  const activeTotalCompletions = useMemo(
+    () => countActiveCompletions(state.habits, state.completions, todayKey),
+    [state.habits, state.completions, todayKey],
+  );
+
   const recentActivity = useMemo(() => {
-    const habitMap = new Map(state.habits.map((h) => [h.id, h]));
+    const habitMap = new Map(activeHabits.map((h) => [h.id, h]));
     return [...state.completions]
       .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
-      .slice(0, 6)
       .map((c) => ({
         record: c,
         habit: habitMap.get(c.habitId),
       }))
       .filter((item): item is { record: typeof item.record; habit: Habit } =>
         Boolean(item.habit),
-      );
-  }, [state.completions, state.habits]);
+      )
+      .slice(0, 6);
+  }, [state.completions, activeHabits]);
 
   const greeting = getGreeting();
   const formattedToday = formatReadableDate(todayKey, {
@@ -317,11 +336,19 @@ export function DashboardPage() {
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
                     {scheduledCount === 0
-                      ? 'No rituals scheduled for today — enjoy a rest day or check in anytime.'
+                      ? goalMetWeeklyHabits.length > 0
+                        ? `Weekly ${goalMetWeeklyHabits.length === 1 ? 'goal' : 'goals'} already met — rest day earned.`
+                        : 'No rituals scheduled for today — enjoy a rest day or check in anytime.'
                       : pendingTodayCount === 0
                         ? `All ${scheduledCount} scheduled habits complete. Momentum secured.`
                         : `${pendingTodayCount} ${pendingTodayCount === 1 ? 'habit' : 'habits'} left to close out today.`}
                   </p>
+                  {goalMetWeeklyHabits.length > 0 && scheduledCount > 0 && (
+                    <p className="mt-1 text-[11px] font-medium text-[var(--green-bright)]">
+                      {goalMetWeeklyHabits.length} weekly{' '}
+                      {goalMetWeeklyHabits.length === 1 ? 'goal' : 'goals'} already met this week
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -513,7 +540,7 @@ export function DashboardPage() {
                     </span>
                   </div>
                   <div className="mt-2 font-mono text-xl font-bold tabular-nums text-[var(--text-primary)]">
-                    {state.completions.length.toLocaleString()}
+                    {activeTotalCompletions.toLocaleString()}
                   </div>
                   <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
                     {activeHabits.length} active {activeHabits.length === 1 ? 'habit' : 'habits'}

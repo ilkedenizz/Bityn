@@ -24,7 +24,7 @@ import {
 } from '../domain/constants';
 import { useApp } from '../context/AppContext';
 import { calculateOverallStreak } from '../utils/streaks';
-import { getMostConsistentHabit } from '../utils/analytics';
+import { countActiveCompletions, getMostConsistentHabit } from '../utils/analytics';
 import { ContributionGraph } from '../components/graph/ContributionGraph';
 import { HabitContributionGraph } from '../components/graph/HabitContributionGraph';
 import { HabitIcon } from '../components/habits/HabitIcon';
@@ -75,8 +75,13 @@ export function ProfilePage() {
   );
 
   const streak = useMemo(
-    () => calculateOverallStreak(state.completions, todayKey),
-    [state.completions, todayKey],
+    () => calculateOverallStreak(state.completions, todayKey, state.habits),
+    [state.completions, todayKey, state.habits],
+  );
+
+  const activeTotalCompletions = useMemo(
+    () => countActiveCompletions(state.habits, state.completions, todayKey),
+    [state.habits, state.completions, todayKey],
   );
 
   const mostConsistent = useMemo(
@@ -263,8 +268,8 @@ export function ProfilePage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                   <GitCommitHorizontal className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  {state.completions.length.toLocaleString()}{' '}
-                  {state.completions.length === 1 ? 'completion' : 'completions'}
+                  {activeTotalCompletions.toLocaleString()}{' '}
+                  {activeTotalCompletions === 1 ? 'completion' : 'completions'}
                 </span>
               </div>
 
@@ -564,7 +569,7 @@ export function ProfilePage() {
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
-              {state.completions.length.toLocaleString()}
+              {activeTotalCompletions.toLocaleString()}
             </span>
             <span className="text-[11px] text-[var(--text-muted)]">Verified</span>
           </div>
