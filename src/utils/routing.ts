@@ -27,8 +27,14 @@ function normalizeSection(slug: string | undefined): NavSection {
 /**
  * Parses either clean pathname URLs (`/`, `/app`, `/app/calendar`)
  * or hash-fallback URLs (`#/app`, `#/app/profile`) into a structured route.
+ * When `options.defaultToApp` is true (e.g. native mobile shell), `/` opens
+ * the app workspace directly instead of the marketing landing page.
  */
-export function parseRoute(pathname: string, hash: string = ''): ParsedRoute {
+export function parseRoute(
+  pathname: string,
+  hash: string = '',
+  options?: { defaultToApp?: boolean },
+): ParsedRoute {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
 
   if (normalizedPath === '/app' || normalizedPath.startsWith('/app/')) {
@@ -52,7 +58,7 @@ export function parseRoute(pathname: string, hash: string = ''): ParsedRoute {
   }
 
   return {
-    view: 'landing',
+    view: options?.defaultToApp ? 'app' : 'landing',
     section: 'dashboard',
   };
 }

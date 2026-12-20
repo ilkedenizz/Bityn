@@ -147,7 +147,7 @@ export function HabitTrackerCard({
                 }
               : undefined
           }
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium sm:min-h-0 sm:px-3 ${
             completedToday
               ? 'hover:opacity-90'
               : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:border-[var(--green-bright)] hover:bg-[var(--green-soft)] hover:text-[var(--green-bright)]'

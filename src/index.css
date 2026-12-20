@@ -49,6 +49,11 @@
   --shadow-elevated: 0 18px 42px rgba(5, 7, 14, 0.62);
   --selection-bg: rgba(123, 110, 246, 0.32);
   --selection-text: #f1f3fa;
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --keyboard-height: 0px;
   color-scheme: dark;
 }
 
@@ -121,6 +126,8 @@
       sans-serif;
     overflow-x: hidden;
     min-height: 100%;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
@@ -295,6 +302,41 @@
   background-size: 40px 40px;
   mask-image: radial-gradient(ellipse 80% 65% at 50% 0%, #000 35%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 0%, #000 35%, transparent 100%);
+}
+
+/* Safe area utilities for edge-to-edge mobile displays (Android / iOS) */
+.bityn-safe-top {
+  padding-top: var(--safe-top);
+}
+
+.bityn-safe-bottom {
+  padding-bottom: calc(0.375rem + var(--safe-bottom));
+}
+
+.bityn-safe-main-pb {
+  padding-bottom: calc(6rem + var(--safe-bottom));
+}
+
+@media (min-width: 1024px) {
+  .bityn-safe-main-pb {
+    padding-bottom: 3.5rem;
+  }
+}
+
+.bityn-safe-toast-bottom {
+  bottom: calc(5rem + var(--safe-bottom));
+}
+
+@media (min-width: 768px) {
+  .bityn-safe-toast-bottom {
+    bottom: calc(1.25rem + var(--safe-bottom));
+  }
+}
+
+/* Smooth finger-scroll container for wide contribution heatmaps on phones */
+.bityn-touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
 }
 
 /* Full reduced-motion compliance */

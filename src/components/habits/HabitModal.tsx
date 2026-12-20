@@ -12,6 +12,7 @@ import { validateHabitInput, type HabitFormInput } from '../../utils/validation'
 import { useApp } from '../../context/AppContext';
 import { getNotificationPreferences } from '../../utils/reminders';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
+import { triggerWarningHaptic } from '../../platform/haptics';
 import { HabitIcon } from './HabitIcon';
 
 interface HabitModalProps {
@@ -121,6 +122,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
     const result = validateHabitInput(input);
     if (!result.valid) {
       setErrors(result.errors);
+      void triggerWarningHaptic();
       return;
     }
 
@@ -130,7 +132,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="habit-modal-title"
@@ -139,10 +141,10 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="bityn-modal-panel animate-fade-slide flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl"
+        className="bityn-modal-panel bityn-safe-bottom animate-fade-slide flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl sm:max-h-[90vh] sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-muted)] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-muted)] px-5 py-3.5 sm:py-4">
           <h2
             id="habit-modal-title"
             className="text-sm font-semibold text-[var(--text-primary)]"
@@ -153,14 +155,14 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:h-7 sm:w-7"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 pb-[calc(1.25rem+var(--keyboard-height,0px))] sm:pb-4">
             {/* Name */}
             <div>
               <div className="flex items-center justify-between">

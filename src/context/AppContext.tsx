@@ -44,13 +44,10 @@ import {
   type BackupInspectionResult,
 } from '../utils/backup';
 import {
-  dispatchBrowserNotification,
   evaluateDueReminders,
-  getBrowserNotificationPermission,
   getNotificationPreferences,
   isNotificationSoundSupported,
   playNotificationChime,
-  requestBrowserNotificationPermission,
   type BrowserNotificationStatus,
 } from '../utils/reminders';
 import {
@@ -59,6 +56,26 @@ import {
   parseRoute,
   type AppView,
 } from '../utils/routing';
+import { isNativePlatform } from '../platform/runtime';
+import { getNotificationTransport } from '../platform/notifications';
+import type { NativeReminderSyncResult } from '../platform/nativeNotificationScheduler';
+import {
+  triggerErrorHaptic,
+  triggerLightImpactHaptic,
+  triggerSuccessHaptic,
+  triggerWarningHaptic,
+} from '../platform/haptics';
+import {
+  exitNativeApp,
+  hasActiveOverlayBackHandler,
+  hideNativeSplashScreen,
+  invokeTopOverlayBackHandler,
+  resolveAndroidBackAction,
+  subscribeAppResume,
+  subscribeMobileKeyboardInsets,
+  subscribeNativeBackButton,
+  syncNativeSystemBars,
+} from '../platform/mobileShell';
 
 export interface ToastItem {
   id: string;
@@ -125,7 +142,9 @@ interface AppContextValue {
   notifications: AppNotification[];
   unreadNotificationCount: number;
   browserNotificationStatus: BrowserNotificationStatus;
+  nativeReminderSync: NativeReminderSyncResult | null;
   requestNotificationPermission: () => Promise<BrowserNotificationStatus>;
+  openExactAlarmSettings: () => Promise<boolean>;
   markNotificationRead: (notificationId: string) => void;
   toggleNotificationRead: (notificationId: string) => void;
   markAllNotificationsRead: () => void;
@@ -162,13 +181,20 @@ function generateId(prefix: string): string {
 }
 
 function getInitialRoute() {
+  const native = isNativePlatform();
   if (typeof window === 'undefined') {
-    return { view: 'landing' as AppView, section: 'dashboard' as NavSection };
+    return {
+      view: (native ? 'app' : 'landing') as AppView,
+      section: 'dashboard' as NavSection,
+    };
   }
-  return parseRoute(window.location.pathname, window.location.hash);
+  return parseRoute(window.location.pathname, window.location.hash, {
+    defaultToApp: native,
+  });
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const notificationTransport = useMemo(() => getNotificationTransport(), []);
   const initialRoute = useMemo(() => getInitialRoute(), []);
   const [state, setState] = useState<BitynState>(() => createDefaultState());
   const [isHydrated, setIsHydrated] = useState(false);
@@ -181,13 +207,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isQuickAddOpen, setQuickAddOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [browserNotificationStatus, setBrowserNotificationStatus] =
-    useState<BrowserNotificationStatus>(() => getBrowserNotificationPermission());
+    useState<BrowserNotificationStatus>(() =>
+      notificationTransport.getPermissionStatus(),
+    );
+  const [nativeReminderSync, setNativeReminderSync] =
+    useState<NativeReminderSyncResult | null>(null);
 
   const toastTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const skipNextSaveRef = useRef(true);
   const persistenceLockedRef = useRef(true);
+  const sectionHistoryRef = useRef<NavSection[]>([]);
+  const lastRootBackPressRef = useRef(0);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const activeSectionRef = useRef(activeSection);
+  activeSectionRef.current = activeSection;
+  const selectedHabitIdRef = useRef(selectedHabitId);
+  selectedHabitIdRef.current = selectedHabitId;
+  const isQuickAddOpenRef = useRef(isQuickAddOpen);
+  isQuickAddOpenRef.current = isQuickAddOpen;
 
   const dismissStorageNotice = useCallback(() => {
     setStorageNotice(null);
@@ -298,7 +336,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
-  // Apply theme to documentElement & browser theme-color meta
+  // Apply theme to documentElement, browser theme-color meta, and native mobile system bars
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.preferences.theme);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -308,13 +346,111 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         state.preferences.theme === 'light' ? '#F6F4EF' : '#11131C',
       );
     }
+    void syncNativeSystemBars(state.preferences.theme);
   }, [state.preferences.theme]);
+
+  // Dismiss native launch splash screen smoothly once initial state hydration finishes
+  useEffect(() => {
+    if (!isHydrated) return;
+    void hideNativeSplashScreen();
+  }, [isHydrated]);
+
+  // Keep focused form fields visible when Android mobile keyboard opens
+  useEffect(() => {
+    return subscribeMobileKeyboardInsets();
+  }, []);
+
+  // Check native notification permission status on mount and subscribe to notification taps
+  useEffect(() => {
+    let cancelled = false;
+    void notificationTransport.checkPermissionStatus().then((status) => {
+      if (!cancelled) {
+        setBrowserNotificationStatus(status);
+      }
+    });
+
+    const unsubTap = notificationTransport.subscribeNotificationTap?.((habitId) => {
+      setActiveView('app');
+      setSelectedHabitId(habitId);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubTap?.();
+    };
+  }, [notificationTransport]);
+
+  // Re-check date rollover, storage integrity, permissions & native schedules when returning from background
+  useEffect(() => {
+    return subscribeAppResume(() => {
+      const latestToday = getLocalDateKey();
+      setTodayKey((prev) => (prev !== latestToday ? latestToday : prev));
+
+      if (!persistenceLockedRef.current && storageRecovery === null) {
+        void hydrateFromStorage(false);
+      }
+
+      void notificationTransport.checkPermissionStatus().then((status) => {
+        setBrowserNotificationStatus(status);
+        if (
+          notificationTransport.syncScheduledReminders &&
+          isHydrated &&
+          !persistenceLockedRef.current &&
+          storageRecovery === null
+        ) {
+          void notificationTransport
+            .syncScheduledReminders(stateRef.current, new Date(), latestToday)
+            .then((res) => {
+              setNativeReminderSync(res);
+              setBrowserNotificationStatus(res.permission);
+            });
+        }
+      });
+    });
+  }, [hydrateFromStorage, isHydrated, storageRecovery, notificationTransport]);
+
+  // Synchronize native Android LocalNotifications whenever habits, completions, preferences, or date change
+  useEffect(() => {
+    if (!isHydrated || persistenceLockedRef.current || storageRecovery !== null) return;
+    if (!notificationTransport.syncScheduledReminders) return;
+
+    let cancelled = false;
+    void notificationTransport
+      .syncScheduledReminders(
+        {
+          habits: state.habits,
+          completions: state.completions,
+          preferences: state.preferences,
+        },
+        new Date(),
+        todayKey,
+      )
+      .then((res) => {
+        if (cancelled) return;
+        setNativeReminderSync(res);
+        setBrowserNotificationStatus(res.permission);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isHydrated,
+    storageRecovery,
+    notificationTransport,
+    state.habits,
+    state.completions,
+    state.preferences,
+    todayKey,
+  ]);
 
   // Keep view and activeSection synchronized with browser Back/Forward navigation
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
-      const parsed = parseRoute(window.location.pathname, window.location.hash);
+      const parsed = parseRoute(window.location.pathname, window.location.hash, {
+        defaultToApp: isNativePlatform(),
+      });
       setActiveView(parsed.view);
       setActiveSectionState(parsed.section);
     };
@@ -323,7 +459,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setActiveSection = useCallback((section: NavSection) => {
-    setActiveSectionState(section);
+    setActiveSectionState((prev) => {
+      if (prev !== section) {
+        sectionHistoryRef.current = [...sectionHistoryRef.current.slice(-15), prev];
+      }
+      return section;
+    });
     setActiveView('app');
     if (typeof window !== 'undefined') {
       const target = buildAppPath(section);
@@ -332,6 +473,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, []);
+
+  // Handle native Android hardware back button cleanly across modals, detail view & sections
+  useEffect(() => {
+    if (!isNativePlatform()) return;
+    return subscribeNativeBackButton(() => {
+      const decision = resolveAndroidBackAction({
+        hasOverlay: hasActiveOverlayBackHandler(),
+        closeTopOverlay: invokeTopOverlayBackHandler,
+        selectedHabitId: selectedHabitIdRef.current,
+        closeHabitDetail: () => setSelectedHabitId(null),
+        isQuickAddOpen: isQuickAddOpenRef.current,
+        closeQuickAdd: () => setQuickAddOpen(false),
+        activeSection: activeSectionRef.current,
+        sectionHistory: sectionHistoryRef.current,
+        navigateToSection: (nextSection) => {
+          sectionHistoryRef.current = sectionHistoryRef.current.slice(0, -1);
+          setActiveSectionState(nextSection);
+          setActiveView('app');
+          if (typeof window !== 'undefined') {
+            const target = buildAppPath(nextSection);
+            if (window.location.pathname !== target) {
+              window.history.replaceState({ view: 'app', section: nextSection }, '', target);
+            }
+            window.scrollTo({ top: 0, behavior: 'auto' });
+          }
+        },
+        nowMs: Date.now(),
+        lastRootBackPressMs: lastRootBackPressRef.current,
+      });
+
+      if (decision.type === 'prompt-exit') {
+        lastRootBackPressRef.current = decision.timestampMs;
+        pushToast({
+          title: 'Press back again to exit BITYN',
+          variant: 'info',
+        });
+      } else if (decision.type === 'exit-app') {
+        void exitNativeApp();
+      }
+    });
+  }, [pushToast]);
 
   const openApp = useCallback((section: NavSection = 'dashboard') => {
     setActiveSectionState(section);
@@ -381,6 +563,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!res.ok) {
           const msg = res.error ?? 'Failed to save changes to local browser storage.';
           setStorageNotice({ severity: 'error', message: msg });
+          void triggerErrorHaptic();
           pushToast({
             title: 'Storage save failed',
             description: msg,
@@ -436,6 +619,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     for (const unlocked of achievementResult.newlyUnlocked) {
       const def = ACHIEVEMENT_DEFINITIONS.find((d) => d.id === unlocked.id);
       if (def) {
+        void triggerSuccessHaptic();
         pushToast({
           title: `Achievement unlocked: ${def.title}`,
           description: def.description,
@@ -483,6 +667,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         habits: [newHabit, ...prev.habits],
       }));
+      void triggerSuccessHaptic();
       pushToast({
         title: `Habit created: ${newHabit.name}`,
         variant: 'success',
@@ -531,6 +716,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       setSelectedHabitId((prev) => (prev === habitId ? null : prev));
       if (target) {
+        void triggerLightImpactHaptic();
         pushToast({
           title: `Deleted "${target.name}"`,
           description: 'Habit and its completion history were removed.',
@@ -544,6 +730,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleCompletion = useCallback(
     (habitId: string, dateKey: string) => {
       if (!isValidDateKey(dateKey)) {
+        void triggerErrorHaptic();
         pushToast({
           title: 'Invalid date',
           description: 'Could not log completion for an invalid calendar date.',
@@ -553,6 +740,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (isFutureDate(dateKey, todayKey)) {
+        void triggerWarningHaptic();
         pushToast({
           title: 'Future dates cannot be logged',
           description: 'You can only record completions for today or earlier dates.',
@@ -575,6 +763,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             (c) => !(c.habitId === habitId && c.date === dateKey),
           ),
         }));
+        void triggerLightImpactHaptic();
         pushToast({
           title: `Completion undone: ${habit.name}`,
           description: dateKey === todayKey ? 'Removed from today.' : `Removed for ${dateKey}.`,
@@ -593,12 +782,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
               return { ...prev, completions: [restored, ...prev.completions] };
             });
+            void triggerSuccessHaptic();
           },
         });
         return { changed: true, completed: false };
       } else {
         const habitCreatedDate = toLocalDateKey(habit.createdAt);
         if (dateKey < habitCreatedDate) {
+          void triggerWarningHaptic();
           pushToast({
             title: 'Cannot log before habit creation',
             description: `"${habit.name}" was created on ${habitCreatedDate}.`,
@@ -630,6 +821,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ),
           };
         });
+        void triggerSuccessHaptic();
         pushToast({
           title: `Completed: ${habit.name}`,
           description: dateKey === todayKey ? 'Logged for today.' : `Logged for ${dateKey}.`,
@@ -738,35 +930,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const requestNotificationPermission = useCallback(async () => {
-    const status = await requestBrowserNotificationPermission();
+    const status = await notificationTransport.requestPermission();
     setBrowserNotificationStatus(status);
+    const isNative = notificationTransport.capabilities.isNative;
     if (status === 'granted') {
       updateNotificationPreferences({
         enabled: true,
         browserNotificationsEnabled: true,
       });
+      void triggerSuccessHaptic();
       pushToast({
-        title: 'Browser notifications enabled',
-        description: 'Reminders will notify you while a BITYN tab is open.',
+        title: isNative ? 'Android reminders enabled' : 'Browser notifications enabled',
+        description: isNative
+          ? 'Habit reminders will now be scheduled as local Android notifications.'
+          : 'Reminders will notify you while a BITYN tab is open.',
         variant: 'success',
       });
     } else if (status === 'denied') {
       updateNotificationPreferences({ browserNotificationsEnabled: false });
+      void triggerWarningHaptic();
       pushToast({
-        title: 'Browser notifications blocked',
-        description: 'In-app Notification Center will still show your reminders.',
+        title: isNative ? 'Android notifications denied' : 'Browser notifications blocked',
+        description: isNative
+          ? 'Re-enable notifications in Android App Settings; in-app Notification Center still works.'
+          : 'In-app Notification Center will still show your reminders.',
         variant: 'warning',
       });
     } else if (status === 'unsupported') {
       updateNotificationPreferences({ browserNotificationsEnabled: false });
       pushToast({
-        title: 'Browser notifications unavailable',
-        description: 'Your browser does not support Web Notifications; using in-app center.',
+        title: isNative
+          ? 'In-app reminders active'
+          : 'Browser notifications unavailable',
+        description: isNative
+          ? 'Local notification plugin unavailable; using the in-app Notification Center.'
+          : 'Your browser does not support Web Notifications; using in-app center.',
         variant: 'info',
       });
     }
     return status;
-  }, [pushToast, updateNotificationPreferences]);
+  }, [notificationTransport, pushToast, updateNotificationPreferences]);
+
+  const openExactAlarmSettings = useCallback(async () => {
+    if (!notificationTransport.openExactAlarmSettings) return false;
+    const granted = await notificationTransport.openExactAlarmSettings();
+    if (notificationTransport.syncScheduledReminders) {
+      const res = await notificationTransport.syncScheduledReminders(
+        stateRef.current,
+        new Date(),
+        todayKey,
+      );
+      setNativeReminderSync(res);
+      setBrowserNotificationStatus(res.permission);
+    }
+    return granted;
+  }, [notificationTransport, todayKey]);
 
   const markNotificationRead = useCallback((notificationId: string) => {
     setState((prev) => ({
@@ -834,7 +1052,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
 
       const notifPrefs = getNotificationPreferences(current.preferences.notifications);
-      const permission = getBrowserNotificationPermission();
+      const permission = notificationTransport.getPermissionStatus();
       setBrowserNotificationStatus(permission);
 
       if (notifPrefs.soundEnabled && isNotificationSoundSupported()) {
@@ -843,7 +1061,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       for (const item of dueNotifications) {
         if (notifPrefs.browserNotificationsEnabled && permission === 'granted') {
-          dispatchBrowserNotification(item, (habitId) => {
+          notificationTransport.dispatch(item, (habitId) => {
             setSelectedHabitId(habitId);
             markNotificationRead(item.id);
           });
@@ -865,7 +1083,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     checkDueReminders();
     const timer = setInterval(checkDueReminders, 15_000);
     return () => clearInterval(timer);
-  }, [isHydrated, storageRecovery, markNotificationRead, pushToast]);
+  }, [isHydrated, storageRecovery, notificationTransport, markNotificationRead, pushToast]);
 
   const exportDataJson = useCallback(() => {
     return serializeBackupJson(state);
@@ -897,6 +1115,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           incomingState,
         );
         setState(merged);
+        void triggerSuccessHaptic();
         pushToast({
           title: 'Backup merged',
           description: `Added ${addedHabits} new ${addedHabits === 1 ? 'habit' : 'habits'} and ${addedCompletions} new ${addedCompletions === 1 ? 'completion' : 'completions'} without duplicates.`,
@@ -913,6 +1132,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lastBackupAt: nowIso,
       });
       setSelectedHabitId(null);
+      void triggerSuccessHaptic();
       pushToast({
         title: 'Workspace replaced from backup',
         description: `Safety backup saved. Loaded ${incomingState.habits.length} habits and ${incomingState.completions.length} completions.`,
@@ -927,6 +1147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (rawJson: string): { ok: boolean; error?: string } => {
       const result = inspectAndValidateBackup(rawJson, todayKey);
       if (!result.ok) {
+        void triggerErrorHaptic();
         pushToast({
           title: 'Import failed',
           description: result.error,
@@ -935,6 +1156,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: result.error };
       }
       setState(result.state);
+      void triggerSuccessHaptic();
       pushToast({
         title: 'Data imported successfully',
         description: `Loaded ${result.state.habits.length} habits and ${result.state.completions.length} completions.`,
@@ -1072,7 +1294,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notifications,
       unreadNotificationCount,
       browserNotificationStatus,
+      nativeReminderSync,
       requestNotificationPermission,
+      openExactAlarmSettings,
       markNotificationRead,
       toggleNotificationRead,
       markAllNotificationsRead,
@@ -1124,7 +1348,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notifications,
       unreadNotificationCount,
       browserNotificationStatus,
+      nativeReminderSync,
       requestNotificationPermission,
+      openExactAlarmSettings,
       markNotificationRead,
       toggleNotificationRead,
       markAllNotificationsRead,

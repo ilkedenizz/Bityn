@@ -146,8 +146,8 @@ export function ContributionGraph({
       </div>
 
       {/* Scrollable matrix container */}
-      <div className="relative px-5 pt-4 pb-3.5">
-        <div className="overflow-x-auto pb-1">
+      <div className="relative px-3.5 pt-4 pb-3.5 sm:px-5">
+        <div className="bityn-touch-scroll overflow-x-auto pb-1.5">
           <div className="inline-block min-w-max">
             {/* Month labels row */}
             <div className="mb-1.5 flex items-center pl-[30px]">

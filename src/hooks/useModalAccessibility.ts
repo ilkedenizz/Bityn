@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { registerBackOverlayHandler } from '../platform/mobileShell';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -78,10 +79,16 @@ export function useModalAccessibility(
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    const unregisterBack = registerBackOverlayHandler(() => {
+      if (disabled) return false;
+      onClose();
+      return true;
+    });
 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', handleKeyDown);
+      unregisterBack();
       document.body.style.overflow = prevOverflow;
       if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
         previouslyFocused.focus();

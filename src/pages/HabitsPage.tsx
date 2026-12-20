@@ -101,8 +101,8 @@ export function HabitsPage() {
 
       {/* Filter & View Mode Toolbar */}
       {activeHabits.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[220px] max-w-sm flex-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="relative w-full min-w-0 sm:min-w-[220px] sm:max-w-sm sm:flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="search"
@@ -110,13 +110,13 @@ export function HabitsPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter habits..."
               aria-label="Filter habits"
-              className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] py-2 pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] py-2 pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none sm:min-h-0"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
             <div
-              className="bityn-segmented flex items-center gap-0.5 rounded-xl p-0.5"
+              className="bityn-segmented flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl p-0.5"
               role="group"
               aria-label="Filter by schedule"
             >

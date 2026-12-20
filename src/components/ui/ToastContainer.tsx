@@ -10,7 +10,7 @@ export function ToastContainer() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed right-3 bottom-20 left-3 z-[70] flex flex-col gap-2 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm md:bottom-5"
+      className="bityn-safe-toast-bottom pointer-events-none fixed right-3 left-3 z-[70] flex flex-col gap-2 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm"
     >
       {toasts.map((toast) => {
         const icon =

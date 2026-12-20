@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#7B6EF6</color>
+    <color name="colorPrimaryDark">#11131C</color>
+    <color name="colorAccent">#34D399</color>
+    <color name="bitynSplashBackground">#11131C</color>
+    <color name="bitynWindowBackground">#11131C</color>
+</resources>

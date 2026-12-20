@@ -67,7 +67,7 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
       <div
         ref={drawerRef}
         tabIndex={-1}
-        className="bityn-modal-panel animate-fade-slide flex h-full w-full max-w-md flex-col border-y-0 border-r-0"
+        className="bityn-modal-panel bityn-safe-top bityn-safe-bottom animate-fade-slide flex h-full w-full max-w-md flex-col border-y-0 border-r-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -92,7 +92,7 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
               }}
               title="Reminder settings"
               aria-label="Open reminder settings"
-              className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
             >
               <Settings className="h-4 w-4" />
             </button>
@@ -100,7 +100,7 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
               type="button"
               onClick={onClose}
               aria-label="Close notifications"
-              className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
             >
               <X className="h-4 w-4" />
             </button>

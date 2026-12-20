@@ -25,6 +25,7 @@ import { BrandMark } from './BrandMark';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { NotificationCenter } from '../notifications/NotificationCenter';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
+import { isNativePlatform } from '../../platform/runtime';
 
 interface NavItem {
   id: NavSection;
@@ -296,30 +297,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border-muted)] bg-[var(--bg-sidebar)]/92 px-4 backdrop-blur-md lg:hidden">
-        <div className="flex items-center gap-2.5">
+      <header className="bityn-safe-top sticky top-0 z-30 border-b border-[var(--border-muted)] bg-[var(--bg-sidebar)]/92 backdrop-blur-md lg:hidden">
+        <div className="flex h-14 items-center justify-between px-3 sm:px-4">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open navigation menu'}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileMenuOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
           </button>
           <button
             type="button"
-            onClick={openLanding}
-            title="Back to BITYN home"
-            aria-label="Back to BITYN home"
-            className="flex items-center gap-2 rounded-lg hover:opacity-85"
+            onClick={() => (isNativePlatform() ? handleNav('dashboard') : openLanding())}
+            title={isNativePlatform() ? 'Go to Dashboard' : 'Back to BITYN home'}
+            aria-label={isNativePlatform() ? 'Go to Dashboard' : 'Back to BITYN home'}
+            className="flex items-center gap-2 rounded-lg py-1 hover:opacity-85"
           >
             <BrandMark size={24} />
             <span className="font-display text-sm font-bold tracking-tight">BITYN</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() =>
@@ -328,7 +330,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })
             }
             aria-label={`Switch to ${state.preferences.theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             {state.preferences.theme === 'dark' ? (
               <Sun className="h-4 w-4" />
@@ -344,11 +346,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ? `Notifications (${unreadNotificationCount} unread)`
                 : 'Notifications'
             }
-            className="relative flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             <Bell className="h-4 w-4" />
             {unreadNotificationCount > 0 && (
-              <span className="absolute top-1 right-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 font-mono text-[9px] font-semibold text-white">
+              <span className="absolute top-1.5 right-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 font-mono text-[9px] font-semibold text-white">
                 {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
               </span>
             )}
@@ -357,11 +359,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={openQuickAddModal}
             aria-label="New habit"
-            className="bityn-btn-primary inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
+            className="bityn-btn-primary inline-flex h-9 items-center gap-1 rounded-xl px-3 text-xs font-semibold"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">New</span>
           </button>
+        </div>
         </div>
       </header>
 
@@ -377,7 +380,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div
             ref={mobileDrawerRef}
             tabIndex={-1}
-            className="bityn-modal-panel animate-fade-slide flex h-full w-68 max-w-[82vw] flex-col border-y-0 border-l-0 bg-[var(--bg-sidebar)] p-4"
+            className="bityn-modal-panel bityn-safe-top bityn-safe-bottom animate-fade-slide flex h-full w-68 max-w-[82vw] flex-col border-y-0 border-l-0 bg-[var(--bg-sidebar)] p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between border-b border-[var(--border-muted)] pb-3.5">
@@ -389,7 +392,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close drawer"
-                className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -400,7 +403,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <p className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                     {group.label}
                   </p>
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const active = activeSection === item.id;
@@ -409,7 +412,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           key={item.id}
                           type="button"
                           onClick={() => handleNav(item.id)}
-                          className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium ${
+                          className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium ${
                             active
                               ? 'bg-[var(--accent-soft)] text-[var(--text-primary)]'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
@@ -435,10 +438,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content Workspace */}
-      <main className="min-w-0 pb-24 lg:pl-[244px] lg:pb-14">
+      <main className="bityn-safe-main-pb min-w-0 lg:pl-[244px]">
         <div
           key={activeSection}
-          className="bityn-page-enter mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10"
+          className="bityn-page-enter mx-auto w-full max-w-[1180px] px-3.5 py-5 sm:px-8 sm:py-8 lg:px-10"
         >
           {children}
         </div>
@@ -447,7 +450,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-muted)] bg-[var(--bg-sidebar)]/94 px-2 py-1.5 backdrop-blur-md lg:hidden"
+        className="bityn-safe-bottom fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-muted)] bg-[var(--bg-sidebar)]/94 px-1.5 pt-1.5 backdrop-blur-md lg:hidden"
       >
         {MOBILE_BOTTOM_NAV.map((id) => {
           const item = ALL_NAV_ITEMS.find((n) => n.id === id)!;
@@ -459,7 +462,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => handleNav(id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-medium ${
+              className={`flex min-h-[46px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-medium ${
                 active
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

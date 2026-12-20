@@ -36,6 +36,7 @@ import {
 } from '../utils/csvExport';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { ImportBackupModal } from '../components/settings/ImportBackupModal';
+import { getNotificationTransport } from '../platform/notifications';
 
 const THEMES: Array<{
   id: ThemeMode;
@@ -72,7 +73,9 @@ export function SettingsPage() {
     updateNotificationPreferences,
     updateHabitReminder,
     browserNotificationStatus,
+    nativeReminderSync,
     requestNotificationPermission,
+    openExactAlarmSettings,
     exportDataJson,
     markBackupExported,
     inspectBackupJson,
@@ -86,6 +89,7 @@ export function SettingsPage() {
     () => getNotificationPreferences(state.preferences.notifications),
     [state.preferences.notifications],
   );
+  const notifTransport = useMemo(() => getNotificationTransport(), []);
   const soundSupported = useMemo(() => isNotificationSoundSupported(), []);
   const activeHabits = useMemo(
     () => state.habits.filter((h) => !h.archived),
@@ -567,29 +571,39 @@ export function SettingsPage() {
                   : 'border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
             }`}
           >
-            Browser permission:{' '}
-            {browserNotificationStatus === 'granted'
-              ? 'Granted'
-              : browserNotificationStatus === 'denied'
-                ? 'Denied'
-                : browserNotificationStatus === 'unsupported'
-                  ? 'Unsupported'
-                  : 'Not requested'}
+            {`${notifTransport.capabilities.isNative ? 'Android permission' : 'Browser permission'}: ${
+              browserNotificationStatus === 'granted'
+                ? 'Granted'
+                : browserNotificationStatus === 'denied'
+                  ? 'Denied'
+                  : browserNotificationStatus === 'unsupported'
+                    ? 'Unsupported'
+                    : 'Not requested'
+            }`}
           </span>
         </div>
 
         <div className="divide-y divide-[var(--border-muted)] px-5">
-          {/* Honest browser limitation banner */}
+          {/* Honest platform notification limitation banner */}
           <div className="py-4">
             <div className="flex items-start gap-2.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
               <div className="space-y-1 leading-relaxed">
-                <p>
-                  Reminders run locally using your device&apos;s clock while a BITYN tab is open, and are automatically skipped if you already completed the habit that day.
-                </p>
+                <p>{notifTransport.capabilities.primaryNote}</p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Browsers cannot guarantee scheduled delivery when all tabs are closed without a backend Web Push server and Service Worker.
+                  {notifTransport.capabilities.limitationNote}
                 </p>
+                {notifTransport.capabilities.isNative &&
+                  nativeReminderSync &&
+                  browserNotificationStatus === 'granted' && (
+                    <p className="pt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                      {nativeReminderSync.scheduledCount > 0
+                        ? `Scheduled ${nativeReminderSync.scheduledCount} Android reminder ${
+                            nativeReminderSync.scheduledCount === 1 ? 'alarm' : 'alarms'
+                          }${nativeReminderSync.exactAlarmsGranted ? ' (exact timing)' : ' (battery-friendly timing)'}.`
+                        : 'No active Android reminder alarms scheduled.'}
+                    </p>
+                  )}
               </div>
             </div>
           </div>
@@ -601,7 +615,9 @@ export function SettingsPage() {
                 Enable habit reminders
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                Master switch for in-app Notification Center and browser reminders (off by default).
+                {notifTransport.capabilities.isNative
+                  ? 'Master switch for Android local notifications and in-app Notification Center (off by default).'
+                  : 'Master switch for in-app Notification Center and browser reminders (off by default).'}
               </p>
             </div>
             <button
@@ -612,35 +628,61 @@ export function SettingsPage() {
               onClick={() =>
                 updateNotificationPreferences({ enabled: !notifPrefs.enabled })
               }
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors sm:h-5 sm:w-9 ${
                 notifPrefs.enabled
                   ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
                   : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
               }`}
             >
               <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                  notifPrefs.enabled ? 'translate-x-4' : 'translate-x-0.5'
+                className={`inline-block h-4 w-4 rounded-full bg-white transition-transform sm:h-3.5 sm:w-3.5 ${
+                  notifPrefs.enabled
+                    ? 'translate-x-5 sm:translate-x-4'
+                    : 'translate-x-0.5'
                 }`}
               />
             </button>
           </div>
 
-          {/* Browser notifications permission + toggle */}
+          {/* OS / Browser notifications permission + toggle */}
           <div className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-[var(--text-primary)]">
-                Browser desktop notifications
+                {notifTransport.capabilities.isNative
+                  ? 'Android device notifications'
+                  : 'Browser desktop notifications'}
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                {browserNotificationStatus === 'unsupported'
-                  ? 'This browser does not support the Web Notifications API. In-app Notification Center remains active.'
-                  : browserNotificationStatus === 'denied'
-                    ? 'Notifications are blocked in your browser site settings. Re-enable them in browser settings to receive desktop alerts; in-app notifications still work.'
+                {notifTransport.capabilities.isNative
+                  ? browserNotificationStatus === 'denied'
+                    ? 'Notifications are denied in Android settings. Re-enable notifications for BITYN in Android System Settings → Apps → BITYN to receive device alerts; in-app Notification Center still works.'
                     : browserNotificationStatus === 'granted'
-                      ? 'Send native OS/browser alerts for due reminders while BITYN is open.'
-                      : 'Permission is only requested when you explicitly click Enable below.'}
+                      ? 'Schedule local Android alerts for daily and weekly habit reminders, even when BITYN is in the background.'
+                      : browserNotificationStatus === 'unsupported'
+                        ? 'Local notifications plugin is unavailable on this device. In-app Notification Center remains active.'
+                        : 'Android notification permission is only requested when you tap Enable below.'
+                  : browserNotificationStatus === 'unsupported'
+                    ? 'This browser does not support the Web Notifications API. In-app Notification Center remains active.'
+                    : browserNotificationStatus === 'denied'
+                      ? 'Notifications are blocked in your browser site settings. Re-enable them in browser settings to receive desktop alerts; in-app notifications still work.'
+                      : browserNotificationStatus === 'granted'
+                        ? 'Send native OS/browser alerts for due reminders while BITYN is open.'
+                        : 'Permission is only requested when you explicitly click Enable below.'}
               </p>
+              {notifTransport.capabilities.isNative &&
+                browserNotificationStatus === 'granted' &&
+                notifPrefs.enabled &&
+                notifPrefs.browserNotificationsEnabled &&
+                nativeReminderSync &&
+                !nativeReminderSync.exactAlarmsGranted && (
+                  <button
+                    type="button"
+                    onClick={() => void openExactAlarmSettings()}
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text)] hover:border-[var(--accent-border)]"
+                  >
+                    Allow exact alarm timing in Android Settings
+                  </button>
+                )}
             </div>
 
             {browserNotificationStatus === 'default' ? (
@@ -655,38 +697,46 @@ export function SettingsPage() {
                     setRequestingPerm(false);
                   }
                 }}
-                className="shrink-0 rounded-md bg-[var(--green-primary)] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)] disabled:opacity-60"
+                className="min-h-[38px] shrink-0 rounded-lg bg-[var(--green-primary)] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--green-active)] disabled:opacity-60 sm:min-h-0 sm:rounded-md sm:px-3"
               >
-                {requestingPerm ? 'Requesting...' : 'Enable browser alerts'}
+                {requestingPerm
+                  ? 'Requesting...'
+                  : notifTransport.capabilities.isNative
+                    ? 'Enable Android alerts'
+                    : 'Enable browser alerts'}
               </button>
             ) : browserNotificationStatus === 'granted' ? (
               <button
                 type="button"
                 role="switch"
                 aria-checked={notifPrefs.browserNotificationsEnabled}
-                aria-label="Toggle browser desktop notifications"
+                aria-label={
+                  notifTransport.capabilities.isNative
+                    ? 'Toggle Android device notifications'
+                    : 'Toggle browser desktop notifications'
+                }
                 onClick={() =>
                   updateNotificationPreferences({
                     browserNotificationsEnabled: !notifPrefs.browserNotificationsEnabled,
                   })
                 }
-                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors sm:h-5 sm:w-9 ${
                   notifPrefs.browserNotificationsEnabled
                     ? 'border-[var(--green-bright)] bg-[var(--green-primary)]'
                     : 'border-[var(--border-default)] bg-[var(--bg-elevated)]'
                 }`}
               >
                 <span
-                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                  className={`inline-block h-4 w-4 rounded-full bg-white transition-transform sm:h-3.5 sm:w-3.5 ${
                     notifPrefs.browserNotificationsEnabled
-                      ? 'translate-x-4'
+                      ? 'translate-x-5 sm:translate-x-4'
                       : 'translate-x-0.5'
                   }`}
                 />
               </button>
             ) : (
               <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
-                In-app fallback
+                {browserNotificationStatus === 'denied' ? 'Permission denied' : 'In-app fallback'}
               </span>
             )}
           </div>

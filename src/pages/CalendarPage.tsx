@@ -285,15 +285,15 @@ export function CalendarPage() {
                 onClick={handlePrevMonth}
                 aria-label="Previous month"
                 title="Previous month"
-                className="bityn-btn-secondary rounded-xl p-1.5 text-[var(--text-secondary)]"
+                className="bityn-btn-secondary flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] sm:h-auto sm:w-auto sm:p-1.5"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={handleJumpToday}
                 disabled={isCurrentMonthToday && selectedDate === todayKey}
-                className="bityn-btn-secondary rounded-xl px-3 py-1 font-mono text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45"
+                className="bityn-btn-secondary min-h-[36px] rounded-xl px-3 py-1 font-mono text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
               >
                 Today
               </button>
@@ -302,9 +302,9 @@ export function CalendarPage() {
                 onClick={handleNextMonth}
                 aria-label="Next month"
                 title="Next month"
-                className="bityn-btn-secondary rounded-xl p-1.5 text-[var(--text-secondary)]"
+                className="bityn-btn-secondary flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] sm:h-auto sm:w-auto sm:p-1.5"
               >
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               </button>
             </div>
           </div>

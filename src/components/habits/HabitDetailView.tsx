@@ -156,7 +156,7 @@ export function HabitDetailView() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 backdrop-blur-[2px] sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="habit-detail-title"
@@ -165,7 +165,7 @@ export function HabitDetailView() {
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="bityn-modal-panel animate-fade-slide flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+        className="bityn-modal-panel bityn-safe-bottom animate-fade-slide flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl sm:max-h-[92vh] sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

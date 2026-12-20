@@ -371,7 +371,7 @@ export function HabitContributionGraph({
 
       {/* Scrollable 52-54 week matrix */}
       <div className="pt-1 pb-1">
-        <div className="overflow-x-auto pb-1">
+        <div className="bityn-touch-scroll overflow-x-auto pb-1.5">
           <div className="inline-block min-w-max">
             <div className="mb-1.5 flex items-center pl-[30px]">
               <div
