@@ -165,7 +165,7 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-3">
           {!notifPrefs.enabled && notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-[var(--border-default)] bg-[var(--bg-canvas)]/50 px-5 py-10 text-center">
               <BellOff className="h-6 w-6 text-[var(--text-muted)]" />

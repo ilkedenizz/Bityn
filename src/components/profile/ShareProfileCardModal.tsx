@@ -174,7 +174,7 @@ export function ShareProfileCardModal({ open, onClose }: ShareProfileCardModalPr
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-5 sm:py-5">
           {/* Privacy Master Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-4 py-3">
             <div className="flex items-start gap-2.5">

@@ -162,7 +162,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 pb-[calc(1.25rem+var(--keyboard-height,0px))] sm:pb-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-5 py-4 pb-[calc(1.25rem+var(--keyboard-height,0px))] sm:pb-4">
             {/* Name */}
             <div>
               <div className="flex items-center justify-between">

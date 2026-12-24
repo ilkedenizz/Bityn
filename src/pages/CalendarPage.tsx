@@ -514,7 +514,7 @@ export function CalendarPage() {
             )}
           </div>
 
-          <div className="flex-1 space-y-5 overflow-y-auto p-4">
+          <div className="flex-1 space-y-5 p-4">
             {isSelectedFuture ? (
               <div className="flex items-start gap-2.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5 text-xs text-[var(--text-secondary)]">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />

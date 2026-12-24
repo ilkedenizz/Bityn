@@ -99,7 +99,7 @@ export function ImportBackupModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-5 py-4">
           {/* Backup Summary Grid */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2.5">

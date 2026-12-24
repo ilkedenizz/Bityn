@@ -321,7 +321,7 @@ export function HabitDetailView() {
         </div>
 
         {/* Scrollable Analytical Body */}
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain">
           {/* Full Independent 365-Day Contribution Graph */}
           <div className="border-b border-[var(--border-muted)] px-5 py-4">
             <HabitContributionGraph
@@ -439,7 +439,7 @@ export function HabitDetailView() {
                 </span>
               </div>
 
-              <div className="max-h-64 flex-1 overflow-y-auto">
+              <div className="flex-1">
                 {habitCompletions.length === 0 ? (
                   <p className="px-5 py-8 text-center text-xs leading-relaxed text-[var(--text-muted)]">
                     No completions logged yet. Select any past or today cell above to log.

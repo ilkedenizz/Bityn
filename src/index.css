@@ -110,6 +110,11 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
+    overflow-y: auto;
+    min-height: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-default) transparent;
   }
 
   html,
@@ -124,12 +129,20 @@
       Helvetica,
       Arial,
       sans-serif;
-    overflow-x: hidden;
-    min-height: 100%;
-    overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  #root {
+    min-height: 100%;
   }
 
   h1,
@@ -183,10 +196,10 @@
   }
 }
 
-/* Subtle refined scrollbars */
+/* Subtle refined scrollbars (consistent across Dark & Light themes) */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -196,10 +209,14 @@
 ::-webkit-scrollbar-thumb {
   background: var(--border-default);
   border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 /* Crisp studio motion */

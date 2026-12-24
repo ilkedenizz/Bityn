@@ -67,7 +67,7 @@ export function DayDetailModal({ dateKey, onClose }: DayDetailModalProps) {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
           {future ? (
             <div className="flex items-start gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)]/60 p-4 text-xs text-[var(--text-secondary)]">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />

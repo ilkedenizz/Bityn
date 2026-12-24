@@ -11,11 +11,62 @@ const FOCUSABLE_SELECTOR = [
 ].join(',');
 
 /**
+ * Reference-counted scroll lock so nested modals (e.g. HabitDetailView -> HabitModal
+ * or ConfirmDialog) never corrupt or permanently lock document scroll when closing
+ * in any order or when `disabled` state changes.
+ */
+let activeScrollLocks = 0;
+let savedHtmlOverflow = '';
+let savedBodyOverflow = '';
+
+export function acquireScrollLock(
+  doc: Pick<Document, 'documentElement' | 'body'> | undefined = typeof document !==
+  'undefined'
+    ? document
+    : undefined,
+): void {
+  if (!doc) return;
+  if (activeScrollLocks === 0) {
+    savedHtmlOverflow = doc.documentElement.style.overflow;
+    savedBodyOverflow = doc.body.style.overflow;
+    doc.documentElement.style.overflow = 'hidden';
+    doc.body.style.overflow = 'hidden';
+  }
+  activeScrollLocks += 1;
+}
+
+export function releaseScrollLock(
+  doc: Pick<Document, 'documentElement' | 'body'> | undefined = typeof document !==
+  'undefined'
+    ? document
+    : undefined,
+): void {
+  if (!doc || activeScrollLocks === 0) return;
+  activeScrollLocks -= 1;
+  if (activeScrollLocks === 0) {
+    doc.documentElement.style.overflow = savedHtmlOverflow;
+    doc.body.style.overflow = savedBodyOverflow;
+    savedHtmlOverflow = '';
+    savedBodyOverflow = '';
+  }
+}
+
+export function getActiveScrollLockCount(): number {
+  return activeScrollLocks;
+}
+
+export function resetScrollLocksForTest(): void {
+  activeScrollLocks = 0;
+  savedHtmlOverflow = '';
+  savedBodyOverflow = '';
+}
+
+/**
  * Provides full accessible modal behavior:
+ * - Reference-counted viewport scroll lock while open (safe for nested modals)
  * - Saves and restores focus to the triggering element on close
  * - Traps Tab / Shift+Tab keyboard navigation inside the dialog
- * - Closes on Escape (when not disabled)
- * - Locks body scroll while open
+ * - Closes on Escape or Android hardware back (when not disabled)
  */
 export function useModalAccessibility(
   open: boolean,
@@ -25,12 +76,19 @@ export function useModalAccessibility(
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { disabled = false } = options;
 
+  // Dedicated scroll lock effect decoupled from `onClose` and `disabled`
+  useEffect(() => {
+    if (!open) return;
+    acquireScrollLock();
+    return () => {
+      releaseScrollLock();
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
 
     // Focus the modal container if no child already received autoFocus
     const rafId = requestAnimationFrame(() => {
@@ -89,7 +147,6 @@ export function useModalAccessibility(
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', handleKeyDown);
       unregisterBack();
-      document.body.style.overflow = prevOverflow;
       if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
         previouslyFocused.focus();
       }

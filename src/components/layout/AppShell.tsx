@@ -182,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Grouped Navigation */}
         <nav
-          className="flex-1 space-y-6 overflow-y-auto px-3 py-3"
+          className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-3 py-3"
           aria-label="Main navigation"
         >
           {NAV_GROUPS.map((group) => (
@@ -397,7 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="flex-1 space-y-5 overflow-y-auto">
+            <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain">
               {NAV_GROUPS.map((group) => (
                 <div key={group.label}>
                   <p className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
